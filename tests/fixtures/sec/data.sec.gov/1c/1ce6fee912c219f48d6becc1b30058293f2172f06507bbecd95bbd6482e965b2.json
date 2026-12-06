@@ -1,0 +1,8 @@
+{
+  "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2024Q4I.json",
+  "fetched_at": "2026-12-06T22:16:35.449667Z",
+  "status": 200,
+  "content_type": "application/json",
+  "sha256": "6fe288aa7e7cbef08f456a7f8bf67f1e0d08bbdd47deca93f3b9c8f3d870e28e",
+  "size": 1622
+}

@@ -1,0 +1,8 @@
+{
+  "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0002115436.json",
+  "fetched_at": "2026-12-06T22:16:35.680608Z",
+  "status": 200,
+  "content_type": "application/json",
+  "sha256": "7799c8d7cd0985386fb37c39356eb898e1bee941d0afb5d73e38cf749eb2e6f1",
+  "size": 33055
+}

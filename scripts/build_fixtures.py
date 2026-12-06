@@ -39,6 +39,9 @@ STAGING = ROOT / ".cache" / "fixtures-staging"
 # Ten companies across sectors and fiscal calendars (Apple: September; Microsoft: June;
 # Walmart and Target: late January; the rest: December).
 TICKERS = ("AAPL", "MSFT", "WMT", "TGT", "KO", "JPM", "NVDA", "XOM", "JNJ", "AMZN")
+# Since 2026-07-01 XOM is ExxonMobil Holdings Corp (new CIK, no history before 2025); the
+# earlier filings stay under Exxon Mobil Corp, which no longer has a ticker.
+COMPANIES = (*TICKERS, "34088")
 FACT_METRICS = ("revenue", "net_income", "total_assets", "eps_diluted", "operating_cash_flow")
 FACT_PERIODS = ("FY2023", "FY2024")
 FRAME_QUERIES = (("revenue", "2024"), ("net_income", "2024"), ("total_assets", "2024"))
@@ -61,7 +64,7 @@ KEEP_CONCEPTS = {qname for m in METRICS for qname in m.candidates} | {
 async def record(api: EdgarApi) -> list[str]:
     """Make the calls the integration tests make. Returns notes for the build log."""
     notes: list[str] = []
-    for ticker in TICKERS:
+    for ticker in COMPANIES:
         await search_filings(api, ticker)
         for metric in FACT_METRICS:
             for period in FACT_PERIODS:
@@ -178,7 +181,7 @@ async def main() -> None:
     async with SecClient(settings) as client:
         api = EdgarApi(client)
         notes = await record(api)
-        ciks = {(await api.resolve(t)).cik for t in TICKERS}
+        ciks = {(await api.resolve(t)).cik for t in COMPANIES}
         requests = client.network_requests
 
     shutil.rmtree(OUT, ignore_errors=True)

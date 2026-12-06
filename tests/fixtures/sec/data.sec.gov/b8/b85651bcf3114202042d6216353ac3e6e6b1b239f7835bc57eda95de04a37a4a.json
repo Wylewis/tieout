@@ -1,0 +1,8 @@
+{
+  "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/Revenues/USD/CY2024.json",
+  "fetched_at": "2026-12-06T22:16:35.734319Z",
+  "status": 200,
+  "content_type": "application/json",
+  "sha256": "2d6f540abbb1afcf9cdd9865176555c20332556eb4a733ac9a774f5ffd36528c",
+  "size": 1182
+}

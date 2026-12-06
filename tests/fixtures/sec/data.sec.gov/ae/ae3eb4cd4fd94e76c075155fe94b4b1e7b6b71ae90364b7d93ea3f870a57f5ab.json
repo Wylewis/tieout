@@ -1,0 +1,8 @@
+{
+  "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLossAvailableToCommonStockholdersBasic/USD/CY2024.json",
+  "fetched_at": "2026-12-06T22:16:35.690747Z",
+  "status": 200,
+  "content_type": "application/json",
+  "sha256": "178fafb8c8d19617e6daba55e346085b15ceb2a3796b4eb98d990d9b41d73092",
+  "size": 525
+}
