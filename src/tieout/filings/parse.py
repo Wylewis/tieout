@@ -532,11 +532,23 @@ def _candidates(blocks: list[Block], form: str) -> list[_Candidate]:
             _Candidate(
                 index=i,
                 key=key,
-                title=m.group("title").strip(),
+                title=m.group("title").strip() or _title_after(blocks, i),
                 toc_like=bool(_TRAILING_PAGE_RE.search(text)),
             )
         )
     return found
+
+
+def _title_after(blocks: list[Block], i: int) -> str:
+    """'ITEM 1C.' alone in its cell: the title is the next short line (Walmart's layout)."""
+    nxt = blocks[i + 1] if i + 1 < len(blocks) else None
+    if nxt is None or nxt.kind != "text" or len(nxt.text) > 150 or _ITEM_RE.match(nxt.text):
+        return ""
+    return nxt.text
+
+
+def _is_part_heading(block: Block) -> bool:
+    return block.kind == "text" and len(block.text) <= 80 and bool(_PART_RE.match(block.text))
 
 
 def _text_between(blocks: list[Block], start: int, end: int) -> int:
@@ -563,6 +575,8 @@ def segment(blocks: list[Block], form: str) -> dict[str, Section]:
     sections: dict[str, Section] = {}
     for n, c in enumerate(keep):
         end = keep[n + 1].index if n + 1 < len(keep) else len(blocks)
+        while end - 1 > c.index and _is_part_heading(blocks[end - 1]):
+            end -= 1  # "PART II" before the next Item belongs to neither
         sections[c.key] = Section(key=c.key, title=c.title, spans=[(c.index, end)])
 
     _attach_f_pages(sections, blocks, form)

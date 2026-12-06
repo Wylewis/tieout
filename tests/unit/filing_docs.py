@@ -154,7 +154,7 @@ format="ixt-sec:numwordsen">five</ix:nonFraction> reportable segments.</p>
 <div>Item 8. Financial Statements and Supplementary Data</div>
 {STATEMENT}
 {_page_break(5)}
-<div>Item 15. Exhibit and Financial Statement Schedules</div>
+<div>ITEM 15.</div><div>EXHIBIT AND FINANCIAL STATEMENT SCHEDULES</div>
 <p>(a) Documents filed as part of this report: the financial statements listed in Item 8.</p>
 {_page_break(6)}
 """

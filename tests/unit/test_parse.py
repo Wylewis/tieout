@@ -53,6 +53,11 @@ def test_items_skip_the_table_of_contents(doc: ParsedDocument) -> None:
     # The TOC lines are before Item 1, outside every section.
     first = doc.sections["1"].spans[0][0]
     assert any(b.text.startswith("Item 1A. Risk Factors 5") for b in doc.blocks[:first])
+    # "ITEM 15." alone on its line: the title is the line after it.
+    assert doc.sections["15"].title == "EXHIBIT AND FINANCIAL STATEMENT SCHEDULES"
+    # "PART II" between Item 1A and Item 7 belongs to neither.
+    assert not doc.section_text("1A").endswith("PART II")
+    assert all(not doc.section_text(k).endswith("PART II") for k in doc.sections)
 
 
 def test_page_artifacts_are_dropped(doc: ParsedDocument) -> None:
