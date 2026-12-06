@@ -14,8 +14,9 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from tieout.errors import NotFoundError, SecNotFoundError
-from tieout.sec.edgar import EdgarApi
+from tieout.sec.edgar import CompanyIndex, EdgarApi
 from tieout.sec.models import DATA_API, Frame
+from tieout.sec.successions import succession_hints
 from tieout.xbrl.concepts import resolve_concepts
 
 _FRAME_RE = re.compile(r"^(?:cy)?(\d{4})(?:\s*q([1-4])(i)?)?$", re.I)
@@ -74,6 +75,26 @@ async def _fetch(api: EdgarApi, qname: str, unit: str, period: str) -> tuple[Fra
         return None, url
 
 
+def _only(
+    tickers: list[str], best: dict[int, FrameEntry], index: CompanyIndex, ccp: str
+) -> tuple[list[FrameEntry], list[str]]:
+    """Keep the requested companies (tickers or CIKs); explain the ones without a value."""
+    hints: list[str] = []
+    wanted: dict[int, str] = {}
+    for t in tickers:
+        key = t.strip().upper().removeprefix("CIK")
+        try:
+            wanted[int(key) if key.isdigit() else index.resolve(t).cik] = t
+        except NotFoundError:
+            hints.append(f"Unknown ticker {t!r}.")
+    missing = {cik: t for cik, t in wanted.items() if cik not in best}
+    if missing:
+        names = ", ".join(missing.values())
+        hints.append(f"No {ccp} value for: {names} (check the period or concept).")
+        hints.extend(h for cik in missing for h in succession_hints(cik))
+    return [best[cik] for cik in wanted if cik in best], hints
+
+
 async def get_frame(
     api: EdgarApi,
     concept: str,
@@ -123,16 +144,7 @@ async def get_frame(
     hints: list[str] = []
     rows = list(best.values())
     if tickers:
-        wanted: dict[int, str] = {}
-        for t in tickers:
-            try:
-                wanted[index.resolve(t).cik] = t
-            except NotFoundError:
-                hints.append(f"Unknown ticker {t!r}.")
-        rows = [r for r in rows if r.cik in wanted]
-        missing = [t for cik, t in wanted.items() if cik not in best]
-        if missing:
-            hints.append(f"No {ccp} value for: {', '.join(missing)} (check the period or concept).")
+        rows, hints = _only(tickers, best, index, ccp)
     rows.sort(key=lambda r: r.value, reverse=True)
 
     message = None

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from tieout.sec.edgar import EdgarApi, filing_year
 from tieout.sec.models import Filing
+from tieout.sec.successions import succession_hints
 
 SUPPORTED_FORMS = ("10-K", "10-Q", "8-K")
 _FORM_RE = re.compile(r"^\s*(10)[\s-]?([KQ])\s*(/A)?\s*$|^\s*(8)[\s-]?(K)\s*(/A)?\s*$", re.I)
@@ -65,6 +66,7 @@ class FilingSearchResult(BaseModel):
     query_year: int | None
     filings: list[FilingRef]
     has_more: bool  # more filings match: raise `limit` or narrow by form / year
+    hints: list[str] = []
 
 
 async def search_filings(
@@ -119,4 +121,5 @@ async def search_filings(
             FilingRef.from_filing(f, ticker=company.ticker, company=subs.name) for f in matches
         ],
         has_more=has_more,
+        hints=succession_hints(company.cik),
     )

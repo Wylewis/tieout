@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from tieout.sec.edgar import EdgarApi, parse_filing_id
 from tieout.sec.models import Concept, Fact, concept_url
+from tieout.sec.successions import succession_hints
 from tieout.xbrl.concepts import resolve_concepts, similar_concepts
 from tieout.xbrl.periods import (
     ANNUAL_DAYS,
@@ -188,9 +189,14 @@ async def get_xbrl_fact(
         return base.model_copy(
             update={
                 "message": f"{company.ticker} reports none of: {', '.join(candidates)}.",
-                "hints": [f"Similar concepts this company reports: {', '.join(alts)}"]
-                if alts
-                else [],
+                "hints": [
+                    *(
+                        [f"Similar concepts this company reports: {', '.join(alts)}"]
+                        if alts
+                        else []
+                    ),
+                    *succession_hints(company.cik),
+                ],
             }
         )
 
@@ -219,6 +225,7 @@ async def get_xbrl_fact(
             )
         if only_accn:
             hints.append("The value may exist in other filings; retry without filing_id.")
+        hints.extend(succession_hints(company.cik))
         return base.model_copy(
             update={
                 "message": f"No {first.qname} value for {query.describe()}.",

@@ -15,7 +15,7 @@ from urllib.parse import urljoin
 from lxml import html as lxml_html
 from pydantic import BaseModel, ConfigDict
 
-from tieout.errors import NotFoundError
+from tieout.errors import NotFoundError, SecNotFoundError
 from tieout.sec.client import SecClient
 from tieout.sec.models import (
     DATA_API,
@@ -152,7 +152,22 @@ class EdgarApi:
         return self._index
 
     async def resolve(self, ticker_or_cik: str) -> Company:
-        return (await self.companies()).resolve(ticker_or_cik)
+        """A listed ticker, or any CIK: delisted and predecessor registrants have no ticker but
+        their filings stay on EDGAR."""
+        key = ticker_or_cik.strip().upper().removeprefix("CIK")
+        index = await self.companies()
+        if not key.isdigit():
+            return index.resolve(ticker_or_cik)
+        listed = index.by_cik(int(key))
+        if listed is not None:
+            return listed
+        try:
+            subs = await self.submissions(int(key))
+        except SecNotFoundError:
+            msg = f"unknown CIK: {ticker_or_cik!r}"
+            raise NotFoundError(msg, hints=["Check the CIK on EDGAR company search."]) from None
+        ticker = subs.tickers[0] if subs.tickers else f"CIK{subs.cik}"
+        return Company(cik=subs.cik, ticker=normalize_ticker(ticker), name=subs.name)
 
     async def submissions(self, cik: int) -> Submissions:
         """A company's header, its `recent` filings and the list of older pages (one request).
