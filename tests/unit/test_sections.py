@@ -97,7 +97,7 @@ async def test_get_section(tmp_path: Path) -> None:
     assert page.company == "Apple Inc."
     assert (page.page, page.total_pages) == (1, 1)
     assert "Total net sales increased 2%" in page.text
-    assert page.available_items == ["1", "1A", "7", "8", "15"]
+    assert page.available_items == ["1", "1A", "7", "8", "10", "11", "12", "13", "14", "15"]
     assert page.source_url == f"{ARCHIVE}/000032019324000123/k.htm"
 
     statements = await reader.get_section(f"320193:{K24}", "Item 8")
@@ -156,6 +156,6 @@ async def test_missing_item_lists_available(tmp_path: Path) -> None:
     reader = SectionReader(_sec().api(tmp_path))
     with pytest.raises(NotFoundError) as err:
         await reader.get_section(f"320193:{K24}", "Item 9A")
-    assert err.value.hints == ["Available items: 1, 1A, 7, 8, 15"]
+    assert err.value.hints == ["Available items: 1, 1A, 7, 8, 10, 11, 12, 13, 14, 15"]
     with pytest.raises(NotFoundError):
         await reader.get_section("320193:0000320193-99-000001", "7")

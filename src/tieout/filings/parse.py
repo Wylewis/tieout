@@ -451,15 +451,22 @@ class _Builder:
 _PAGE_NUMBER_RE = re.compile(r"^(?:page\s+)?(?:[a-z]-)?\d{1,3}$|^[ivxl]{1,6}$", re.I)
 
 
-def _artifact_keys(blocks: list[Block]) -> set[str]:
-    def key(text: str) -> str:
-        return re.sub(r"\d+", "#", text.lower())
+def _artifact_key(text: str) -> str:
+    # Item labels count by exact text: Amazon's "Item 10." ... "Item 16." on their own lines are
+    # headings, while Microsoft's "Item 2" repeated atop every page is a running header.
+    if _ITEM_RE.match(text):
+        return text.lower()
+    return re.sub(r"\d+", "#", text.lower())
 
-    counts = Counter(key(b.text) for b in blocks if b.kind == "text" and len(b.text) <= 120)
+
+def _artifact_keys(blocks: list[Block]) -> set[str]:
+    counts = Counter(
+        _artifact_key(b.text) for b in blocks if b.kind == "text" and len(b.text) <= 120
+    )
     return {
         k
         for k, n in counts.items()
-        if n >= 5 and ("#" in k or "table of contents" in k or "form 10-" in k)
+        if n >= 5 and ("#" in k or "table of contents" in k or "form 10-" in k or _ITEM_RE.match(k))
     }
 
 
@@ -468,9 +475,7 @@ def _drop_artifacts(blocks: list[Block]) -> tuple[list[Block], dict[int, int]]:
     kept: list[Block] = []
     remap: dict[int, int] = {}
     for i, b in enumerate(blocks):
-        if b.kind == "text" and (
-            _PAGE_NUMBER_RE.match(b.text) or re.sub(r"\d+", "#", b.text.lower()) in noise
-        ):
+        if b.kind == "text" and (_PAGE_NUMBER_RE.match(b.text) or _artifact_key(b.text) in noise):
             continue
         remap[i] = len(kept)
         kept.append(b)
@@ -547,8 +552,34 @@ def _title_after(blocks: list[Block], i: int) -> str:
     return nxt.text
 
 
-def _is_part_heading(block: Block) -> bool:
-    return block.kind == "text" and len(block.text) <= 80 and bool(_PART_RE.match(block.text))
+_SIGNATURES_RE = re.compile(r"^signatures?:?$", re.I)
+_PARTS_10K = (("I", 4), ("II", 9), ("III", 14), ("IV", 99))  # Part, last Item number in it
+
+
+def _part_of(key: str, form: str) -> str | None:
+    """'I-2' → 'I' in a 10-Q; '9C' → 'II' in a 10-K; None for an 8-K."""
+    if form.startswith("10-Q"):
+        return key.partition("-")[0]
+    m = re.match(r"\d+", key)
+    if not form.startswith("10-K") or not m:
+        return None
+    return next(part for part, last in _PARTS_10K if int(m.group()) <= last)
+
+
+def _section_end(blocks: list[Block], start: int, limit: int, part: str | None) -> int:
+    """An Item ends at the next Item, or earlier at the heading of another Part (with that
+    Part's preamble) or at the signatures, none of which belong to it. Running page headers
+    repeat the Item's own Part ("PART I" atop every page) and do not end it."""
+    for j in range(start + 1, limit):
+        b = blocks[j]
+        if b.kind != "text":
+            continue
+        if _SIGNATURES_RE.match(b.text):
+            return j
+        p = _PART_RE.match(b.text) if part and len(b.text) <= 80 else None
+        if p and p.group("part").upper() != part:
+            return j
+    return limit
 
 
 def _text_between(blocks: list[Block], start: int, end: int) -> int:
@@ -574,9 +605,8 @@ def segment(blocks: list[Block], form: str) -> dict[str, Section]:
 
     sections: dict[str, Section] = {}
     for n, c in enumerate(keep):
-        end = keep[n + 1].index if n + 1 < len(keep) else len(blocks)
-        while end - 1 > c.index and _is_part_heading(blocks[end - 1]):
-            end -= 1  # "PART II" before the next Item belongs to neither
+        limit = keep[n + 1].index if n + 1 < len(keep) else len(blocks)
+        end = _section_end(blocks, c.index, limit, _part_of(c.key, form))
         sections[c.key] = Section(key=c.key, title=c.title, spans=[(c.index, end)])
 
     _attach_f_pages(sections, blocks, form)

@@ -123,6 +123,20 @@ amounts)</div>
 MDA_SALES = _usd("mda-sales", SALES, "FY24", "391.0", scale="9", decimals="-8")
 
 
+# Amazon's layout: "Item 10." alone on its line, the title on the next. Five or more of these
+# look like a repeated page artifact ("Item ##.") and must still be kept.
+PART_III = "\n".join(
+    f"<div>Item {n}.</div><div>{title}</div><p>Incorporated by reference to the proxy.</p>"
+    for n, title in (
+        (10, "Directors, Executive Officers and Corporate Governance"),
+        (11, "Executive Compensation"),
+        (12, "Security Ownership of Certain Beneficial Owners and Management"),
+        (13, "Certain Relationships and Related Transactions, and Director Independence"),
+        (14, "Principal Accountant Fees and Services"),
+    )
+)
+
+
 def ten_k(*, risk_paragraphs: int = 3) -> bytes:
     risks = "".join(f"<p>Risk {i}. {LOREM * 3}</p>" for i in range(risk_paragraphs))
     body = f"""
@@ -154,9 +168,15 @@ format="ixt-sec:numwordsen">five</ix:nonFraction> reportable segments.</p>
 <div>Item 8. Financial Statements and Supplementary Data</div>
 {STATEMENT}
 {_page_break(5)}
+<div>Part III</div>
+<p>Certain information required by Part III is incorporated by reference from the proxy.</p>
+{PART_III}
+<div>PART IV</div>
 <div>ITEM 15.</div><div>EXHIBIT AND FINANCIAL STATEMENT SCHEDULES</div>
 <p>(a) Documents filed as part of this report: the financial statements listed in Item 8.</p>
 {_page_break(6)}
+<div>SIGNATURES</div>
+<p>Pursuant to the requirements of Section 13 or 15(d) of the Securities Exchange Act of 1934.</p>
 """
     return f'<?xml version="1.0" encoding="utf-8"?>\n<html {NS}><head><title>10-K</title></head><body>{HEADER}{body}</body></html>'.encode()  # noqa: E501
 

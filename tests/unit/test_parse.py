@@ -45,7 +45,7 @@ def test_header_is_never_text(doc: ParsedDocument) -> None:
 
 
 def test_items_skip_the_table_of_contents(doc: ParsedDocument) -> None:
-    assert list(doc.sections) == ["1", "1A", "7", "8", "15"]
+    assert list(doc.sections) == ["1", "1A", "7", "8", "10", "11", "12", "13", "14", "15"]
     assert doc.sections["1"].title == "Business"
     assert doc.sections["7"].title.startswith(
         "Management\N{RIGHT SINGLE QUOTATION MARK}s Discussion"
@@ -55,9 +55,12 @@ def test_items_skip_the_table_of_contents(doc: ParsedDocument) -> None:
     assert any(b.text.startswith("Item 1A. Risk Factors 5") for b in doc.blocks[:first])
     # "ITEM 15." alone on its line: the title is the line after it.
     assert doc.sections["15"].title == "EXHIBIT AND FINANCIAL STATEMENT SCHEDULES"
-    # "PART II" between Item 1A and Item 7 belongs to neither.
+    assert doc.sections["10"].title.startswith("Directors")  # "Item 10." on its own line
+    # Part headings, a Part's preamble and the signatures belong to no Item.
     assert not doc.section_text("1A").endswith("PART II")
-    assert all(not doc.section_text(k).endswith("PART II") for k in doc.sections)
+    assert "Part III" not in doc.section_text("8")
+    assert "incorporated by reference from the proxy" not in doc.section_text("8")
+    assert "Section 13 or 15(d)" not in doc.section_text("15")
 
 
 def test_page_artifacts_are_dropped(doc: ParsedDocument) -> None:
