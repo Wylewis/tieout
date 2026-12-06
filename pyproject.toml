@@ -1,0 +1,110 @@
+[project]
+name = "tieout"
+version = "0.1.0"
+description = "An SEC filings analyst agent that ties out every number to its source: XBRL facts or the exact filing text."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Diego Lewensztain" }]
+requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial",
+    "Typing :: Typed",
+]
+dependencies = [
+    "httpx>=0.29,<1",
+    "lxml>=6.2.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+tieout = "tieout.cli:app"
+
+[project.urls]
+Repository = "https://github.com/Wylewis/tieout"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170.29",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "types-lxml>=2026.2.16",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",   # pycodestyle, pyflakes
+    "I",             # isort
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "SIM",           # simplify
+    "C4",            # comprehensions
+    "RUF",           # ruff-specific
+    "N",             # naming
+    "S",             # bandit (security)
+    "PT",            # pytest style
+    "DTZ",           # naive datetimes
+    "TID",           # tidy imports
+    "PL",            # pylint subset
+    "PERF",          # perf anti-patterns
+    "ASYNC",         # async pitfalls
+]
+ignore = [
+    "PLR0913",  # many arguments: tool signatures mirror the MCP schema on purpose
+    "PLR2004",  # magic values: financial thresholds are clearer inline with a comment
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR0915", "S311"]
+"scripts/**" = ["T201"]
+"src/tieout/cli.py" = ["PLR0917"]  # Typer turns each parameter into a CLI argument or option
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+files = ["src", "tests"]
+warn_unreachable = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not live"]
+markers = ["live: calls the real SEC API (needs SEC_USER_AGENT in .env); deselected by default"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["tieout"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
