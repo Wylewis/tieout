@@ -126,3 +126,47 @@ in the ablations.
 **Decision.** Static front end on Cloudflare Workers static assets; a live backend only if
 needed and approved.
 **Why.** Diego's choice; Hugging Face Spaces now requires a paid plan for this kind of app.
+
+## 015. Older filing-list pages fetched on demand (2026-12-06)
+
+**Decision.** `submissions()` reads the main file only (header, `recent` filings and the list
+of older pages). Searches read older pages newest first until `limit` filings match and skip
+pages filed before the requested year; filing lookups try the pages around the accession's
+year first. `search_filings` reports `has_more` instead of a total.
+**Alternatives.** Load every page up front (the Phase 1 draft).
+**Why.** JPMorgan files thousands of structured-note documents a year: its list has 72 older
+pages, and every search downloaded all of them (9 s at 8 req/s, before any real work). A
+total match count would need the same downloads; `has_more` is what the agent can act on.
+
+## 016. Financial-statement filings beat other XBRL sources (2026-12-06)
+
+**Decision.** For a period, `get_xbrl_fact` considers values from 10-K / 10-Q (and 10-KT,
+10-QT, 20-F, 40-F, amendments) first; values from other forms count only when no periodic
+report has one. `get_frame` results carry a hint to confirm figures with `get_xbrl_fact`.
+**Why.** Since 2025, proxy statements (DEF 14A) tag a pay-versus-performance table that repeats
+net income, often rounded, and they are filed after the 10-K, so "latest" picked them:
+JPMorgan FY2024 came out as 58,500,000,000 instead of 58,471,000,000. Only real data showed
+this. SEC's frames API makes the same choice and cannot be steered.
+
+## 017. Successor registrants: a hint, not a silent switch (2026-12-06)
+
+**Decision.** Tools accept any CIK, listed or not. A curated list maps successor registrants to
+their predecessors (each with the successor's 8-K12B as source); misses on a successor name
+the predecessor's CIK. No lookup moves to another CIK on its own.
+**Alternatives.** Fall back to the predecessor automatically.
+**Why.** Since 2026-07-01 the XOM ticker belongs to ExxonMobil Holdings Corp (new CIK, XBRL
+from 2025), while Exxon Mobil Corp's history stays under CIK 34088, which has no ticker. A
+silent fallback would cite one registrant's filing under another's name; a hint keeps every
+value attributed to the company that filed it and costs the agent one more call.
+
+## 018. Parser checked against SEC's own extraction (2026-12-06)
+
+**Decision.** An integration test pairs every non-dimensional inline XBRL value the parser
+reads from real filings with SEC's companyfacts value for the same filing and period, and
+requires agreement at the precision the filing declares (`decimals`). Item boundaries are
+compared with edgartools by Dice overlap of word multisets.
+**Why.** The two paths are independent: our scale / sign / format handling against SEC's
+extraction of the same facts. The precision rule is the one tie-outs will use: a value tagged
+"$10.7 billion" with `decimals="-8"` agrees with 10,727,000,000 and nothing looser is
+accepted. The edgartools comparison is a reference, not ground truth: where they differ, the
+report lists the Items so each difference can be judged.

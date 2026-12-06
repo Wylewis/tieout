@@ -18,6 +18,7 @@ uv run mypy                              # strict; checks src, tests and scripts
 uv run pre-commit run --all-files        # every hook, gitleaks included
 uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
+uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
 ```
 
 ## Layout
@@ -27,8 +28,12 @@ uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .
 - `src/tieout/xbrl/`: fiscal periods and calendar, concept aliases, `get_xbrl_fact`, `get_frame`.
 - `src/tieout/filings/`: `search_filings`, the HTML / inline XBRL parser, `get_section`.
 - `src/tieout/cli.py`: Typer CLI over the same functions the MCP tools will expose.
-- `tests/unit/`: fast tests against fakes and synthetic documents. `tests/live/`: real SEC.
-- `scripts/`: dev-time tools (fixture builder).
+- `tests/unit/`: fast tests against fakes and synthetic documents.
+- `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
+  layout, read offline). Only recorded scenarios exist: a new one needs a fixture rebuild.
+- `tests/live/`: a few real SEC calls, deselected by default.
+- `scripts/`: dev-time tools (fixture builder, edgartools cross-check).
+- `docs/evidence/`: generated reports that back claims in `docs/STATE.md`.
 
 ## Rules
 
@@ -50,5 +55,6 @@ uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .
 - **Typing.** `mypy --strict` must pass; no `Any` leaking out of the SEC JSON parsers.
 - **Unicode in source.** Write non-ASCII characters as `\N{NAME}` escapes (`\N{EM DASH}`), so
   ruff's ambiguous-character checks stay quiet and diffs stay readable.
+- **Fixtures are recorded, never hand-edited.** Change `scripts/build_fixtures.py` and rebuild.
 - **Tool outputs stay small.** Results returned to a model are capped (sections are paginated
   at ~6k tokens) and carry provenance: URLs, accession numbers, exact periods.
