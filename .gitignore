@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+
+# Tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Local SEC cache and downloaded datasets (FinanceBench is CC BY-NC: never committed)
+.cache/
+data/raw/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
