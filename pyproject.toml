@@ -88,6 +88,10 @@ mypy_path = "src"
 files = ["src", "tests", "scripts"]
 warn_unreachable = true
 
+[[tool.mypy.overrides]]
+module = ["edgar", "edgar.*"]  # edgartools: dev-time cross-check only, not installed by default
+ignore_missing_imports = true
+
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true
