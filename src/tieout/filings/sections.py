@@ -43,6 +43,8 @@ _EXHIBIT_RE = re.compile(r"^(?:ex(?:hibit)?)[\s\-]*(?P<num>\d+(?:\.\d+)?)$", re.
 
 def resolve_item(item: str, form: str, available: list[str]) -> str:
     """Map 'Item 7', '7', 'MD&A', 'Part II Item 1A' … to a section key for this form."""
+    if item.strip().upper() in available:  # a key exactly as `available_items` lists it
+        return item.strip().upper()
     text = " ".join(item.strip().lower().replace("\N{RIGHT SINGLE QUOTATION MARK}", "'").split())
     is_10q = form.startswith("10-Q")
     alias = (ALIASES_10Q if is_10q else ALIASES_10K).get(text.removeprefix("item ").strip())

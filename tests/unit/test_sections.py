@@ -37,6 +37,8 @@ Q_ITEMS = ["I-1", "I-2", "I-3", "I-4", "II-1", "II-1A", "II-6"]
         ("Item 6", "10-Q", "II-6"),
         ("Part II, Item 1", "10-Q", "II-1"),
         ("part i item 4", "10-Q", "I-4"),
+        ("I-2", "10-Q", "I-2"),  # keys as `available_items` returns them
+        ("ii-1a", "10-Q", "II-1A"),
         ("2.02", "8-K", "2.02"),
         ("Item 9.01", "8-K", "9.01"),
     ],
