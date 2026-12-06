@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.unit.xbrl_data import A23, A24, Q125, fake_sec
+from tests.helpers import TICKERS, TICKERS_URL, FakeSec, company_facts, fact
+from tests.unit.xbrl_data import A23, A24, AAPL_FACTS_URL, Q125, fake_sec
 from tieout.errors import NotFoundError
 from tieout.xbrl.facts import get_xbrl_fact, normalize_unit
 
@@ -117,3 +118,59 @@ async def test_walmart_fiscal_year(tmp_path: Path) -> None:
     r = await get_xbrl_fact(api, "WMT", "revenue", "FY2025")
     assert r.value == Decimal(680985000000)
     assert str(r.period_end) == "2025-01-31"
+
+
+@pytest.mark.anyio
+async def test_statement_values_beat_later_proxy_values(tmp_path: Path) -> None:
+    """A proxy's pay-versus-performance XBRL repeats net income rounded, and is filed after the
+    10-K: "latest" must still return the 10-K's figure."""
+    k24 = "0000320193-25-000010"
+    proxy = "0001193125-25-070001"
+    sec = FakeSec()
+    sec.json(TICKERS_URL, TICKERS)
+    sec.json(
+        AAPL_FACTS_URL,
+        company_facts(
+            320193,
+            "Apple Inc.",
+            {
+                "us-gaap:NetIncomeLoss": {
+                    "USD": [
+                        fact(
+                            "2024-12-31",
+                            58_471_000_000,
+                            start="2024-01-01",
+                            accn=k24,
+                            filed="2025-02-14",
+                        ),
+                        fact(
+                            "2024-12-31",
+                            58_500_000_000,
+                            start="2024-01-01",
+                            accn=proxy,
+                            form="DEF 14A",
+                            filed="2025-04-07",
+                        ),
+                        # Only the proxy reports this year (it covers five years of pay).
+                        fact(
+                            "2020-12-31",
+                            29_100_000_000,
+                            start="2020-01-01",
+                            accn=proxy,
+                            fy=2024,
+                            form="DEF 14A",
+                            filed="2025-04-07",
+                        ),
+                    ]
+                }
+            },
+        ),
+    )
+    api = sec.api(tmp_path)
+    result = await get_xbrl_fact(api, "AAPL", "net_income", "FY2024")
+    assert result.value == Decimal(58_471_000_000)
+    assert result.form == "10-K"
+    assert result.alternatives == []
+    fallback = await get_xbrl_fact(api, "AAPL", "net_income", "2020-01-01..2020-12-31")
+    assert fallback.value == Decimal(29_100_000_000)
+    assert fallback.form == "DEF 14A"

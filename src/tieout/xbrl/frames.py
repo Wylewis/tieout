@@ -146,6 +146,11 @@ async def get_frame(
     if tickers:
         rows, hints = _only(tickers, best, index, ccp)
     rows.sort(key=lambda r: r.value, reverse=True)
+    if rows:
+        hints.append(
+            "SEC picks one value per company for a frame, sometimes from a proxy statement "
+            "(DEF 14A) that rounds it: confirm a figure with get_xbrl_fact before citing it."
+        )
 
     message = None
     if not frames:

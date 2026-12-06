@@ -125,6 +125,23 @@ def matches(f: Fact, q: PeriodQuery, cal: FiscalCalendar, *, instant: bool) -> b
     return f.duration_days in expected
 
 
+# Forms whose XBRL is the financial statements themselves. Other filings also carry XBRL that
+# repeats statement values: since 2025 the pay-versus-performance table of a proxy (DEF 14A)
+# reports net income, often rounded (JPMorgan FY2024: 58,500,000,000 against 58,471,000,000 in
+# the 10-K). Being filed later, the proxy would win "latest", so other forms count only when no
+# periodic report has a value for the period.
+PERIODIC_FORMS = frozenset({"10-K", "10-Q", "10-KT", "10-QT", "20-F", "40-F"})
+
+
+def is_periodic(form: str) -> bool:
+    return form.removesuffix("/A") in PERIODIC_FORMS
+
+
+def _statement_facts(facts: list[Fact]) -> list[Fact]:
+    periodic = [f for f in facts if is_periodic(f.form)]
+    return periodic or facts
+
+
 def _select(facts: list[Fact], policy: SelectionPolicy) -> tuple[Fact, str]:
     ordered = sorted(facts, key=lambda f: (f.filed, f.accn))
     chosen = ordered[-1] if policy == "latest" else ordered[0]
@@ -206,12 +223,14 @@ async def get_xbrl_fact(
         if chosen_unit is None:
             continue
         instant = is_instant_concept(c)
-        hits = [
-            f
-            for f in c.units[chosen_unit]
-            if matches(f, query, cal, instant=instant)
-            and (only_accn is None or f.accn == only_accn)
-        ]
+        hits = _statement_facts(
+            [
+                f
+                for f in c.units[chosen_unit]
+                if matches(f, query, cal, instant=instant)
+                and (only_accn is None or f.accn == only_accn)
+            ]
+        )
         if hits:
             found.append((c, chosen_unit, hits))
 
