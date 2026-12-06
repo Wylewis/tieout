@@ -123,10 +123,10 @@ def submissions(
     name: str,
     recent: list[tuple[str, str, str, str | None, str]],
     *,
-    files: list[str] | None = None,
+    files: list[tuple[str, str, str]] | None = None,
     fiscal_year_end: str = "0928",
 ) -> dict[str, Any]:
-    """Raw submissions JSON; `files` names the older pages, served separately."""
+    """Raw submissions JSON; `files` lists older pages as (name, filingFrom, filingTo)."""
     return {
         "cik": str(cik),
         "name": name,
@@ -134,7 +134,10 @@ def submissions(
         "fiscalYearEnd": fiscal_year_end,
         "filings": {
             "recent": filing_rows(recent),
-            "files": [{"name": f, "filingCount": 1} for f in files or []],
+            "files": [
+                {"name": name, "filingCount": 1, "filingFrom": start, "filingTo": end}
+                for name, start, end in files or []
+            ],
         },
     }
 

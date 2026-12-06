@@ -63,8 +63,8 @@ class FilingSearchResult(BaseModel):
     fiscal_year_end: str | None
     query_form: str | None
     query_year: int | None
-    total_matches: int
     filings: list[FilingRef]
+    has_more: bool  # more filings match: raise `limit` or narrow by form / year
 
 
 async def search_filings(
@@ -80,9 +80,14 @@ async def search_filings(
 
     `year` matches the year of the period the filing covers (`reportDate`), so Apple's 10-K for
     the fiscal year ended 2025-09-27 is year 2025 even though it was filed in November.
+
+    Older pages of the filing list are fetched only as needed: reading stops once `limit`
+    filings match, and pages filed before `year` are skipped.
     """
     company = await api.resolve(ticker)
     subs = await api.submissions(company.cik)
+    # A filing about a period in `year` is filed in `year` or later.
+    since = date(year, 1, 1) if year is not None else None
     wanted = normalize_form(form) if form else None
 
     def keep(f: Filing) -> bool:
@@ -94,7 +99,15 @@ async def search_filings(
             return False
         return year is None or filing_year(f) == year
 
-    matches = [f for f in subs.filings if keep(f)]
+    matches: list[Filing] = []
+    has_more = False
+    async for f in api.iter_filings(company.cik, since=since):
+        if not keep(f):
+            continue
+        if len(matches) == limit:
+            has_more = True
+            break
+        matches.append(f)
     return FilingSearchResult(
         ticker=company.ticker,
         company=subs.name,
@@ -102,9 +115,8 @@ async def search_filings(
         fiscal_year_end=subs.fiscal_year_end,
         query_form=wanted,
         query_year=year,
-        total_matches=len(matches),
         filings=[
-            FilingRef.from_filing(f, ticker=company.ticker, company=subs.name)
-            for f in matches[:limit]
+            FilingRef.from_filing(f, ticker=company.ticker, company=subs.name) for f in matches
         ],
+        has_more=has_more,
     )

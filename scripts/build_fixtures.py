@@ -110,20 +110,26 @@ def trim_tickers(raw: Any, ciks: set[int]) -> Any:
     return {**raw, "data": [row for row in raw["data"] if int(row[i_cik]) in ciks]}
 
 
-def trim_submissions(raw: Any) -> Any:
-    recent: dict[str, list[Any]] = raw["filings"]["recent"]
+def trim_filing_table(table: dict[str, Any]) -> dict[str, Any]:
+    """Keep the supported forms filed since SUBMISSIONS_SINCE, in SEC's column layout."""
     keep = [
         i
-        for i, (form, filed) in enumerate(zip(recent["form"], recent["filingDate"], strict=True))
+        for i, (form, filed) in enumerate(zip(table["form"], table["filingDate"], strict=True))
         if form in SUBMISSION_FORMS and filed >= SUBMISSIONS_SINCE
     ]
-    n = len(recent["accessionNumber"])
-    columns = {
-        name: [values[i] for i in keep]
-        for name, values in recent.items()
-        if isinstance(values, list) and len(values) == n
+    n = len(table["accessionNumber"])
+    return {
+        name: [values[i] for i in keep] if isinstance(values, list) and len(values) == n else values
+        for name, values in table.items()
     }
-    return {**raw, "filings": {"recent": columns, "files": []}}
+
+
+def trim_submissions(raw: Any) -> Any:
+    """Main file: trim `recent`, keep the list of older pages. Older page: trim its table."""
+    if "filings" not in raw:
+        return trim_filing_table(raw)
+    filings = {**raw["filings"], "recent": trim_filing_table(raw["filings"]["recent"])}
+    return {**raw, "filings": filings}
 
 
 def trim_company_facts(raw: Any) -> Any:

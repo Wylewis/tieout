@@ -6,6 +6,8 @@ Parsed results are memoized per instance; raw bytes are cached on disk by `SecCl
 
 from __future__ import annotations
 
+import re
+from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
 from urllib.parse import urljoin
@@ -81,14 +83,49 @@ class CompanyIndex:
         return cls(companies)
 
 
+class SubmissionsPage(BaseModel):
+    """An older page of a company's filing list, as `filings.files` describes it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    name: str
+    filing_from: date | None
+    filing_to: date | None
+
+    def overlaps(self, start: date, end: date) -> bool:
+        if self.filing_from is None or self.filing_to is None:
+            return True
+        return self.filing_from <= end and self.filing_to >= start
+
+
 class Submissions(BaseModel):
+    """A company's header and its `recent` filings; older pages are listed, not loaded."""
+
     model_config = ConfigDict(frozen=True)
 
     cik: int
     name: str
     tickers: tuple[str, ...]
     fiscal_year_end: str | None  # "MMDD", e.g. "0928"
-    filings: tuple[Filing, ...]  # newest first
+    filings: tuple[Filing, ...]  # the `recent` block, newest first
+    older_pages: tuple[SubmissionsPage, ...]  # newest first
+
+
+def _page(entry: dict[str, Any]) -> SubmissionsPage:
+    def day(key: str) -> date | None:
+        value = entry.get(key)
+        return date.fromisoformat(value) if value else None
+
+    return SubmissionsPage(
+        name=entry["name"], filing_from=day("filingFrom"), filing_to=day("filingTo")
+    )
+
+
+def _newest_first(filings: list[Filing]) -> tuple[Filing, ...]:
+    return tuple(sorted(filings, key=lambda f: (f.filing_date, f.accession_number), reverse=True))
+
+
+_ACCESSION_YEAR_RE = re.compile(r"^\d{10}-(\d{2})-\d{6}$")
 
 
 class FilingDocument(BaseModel):
@@ -106,6 +143,7 @@ class EdgarApi:
         self.client = client
         self._index: CompanyIndex | None = None
         self._submissions: dict[int, Submissions] = {}
+        self._pages: dict[str, tuple[Filing, ...]] = {}
         self._facts: dict[int, CompanyFacts] = {}
 
     async def companies(self) -> CompanyIndex:
@@ -117,29 +155,61 @@ class EdgarApi:
         return (await self.companies()).resolve(ticker_or_cik)
 
     async def submissions(self, cik: int) -> Submissions:
-        """All filings of a company: the `recent` block plus every older page in `files`."""
+        """A company's header, its `recent` filings and the list of older pages (one request).
+
+        Prolific filers (banks issuing structured notes) have dozens of older pages, so they are
+        fetched only when a lookup reaches them: see `iter_filings` and `filing`.
+        """
         if cik in self._submissions:
             return self._submissions[cik]
         raw = await self.client.get_json(f"{DATA_API}/submissions/CIK{cik10(cik)}.json")
-        filings = parse_filing_table(cik, raw["filings"]["recent"])
-        for page in raw["filings"].get("files", []):
-            older = await self.client.get_json(f"{DATA_API}/submissions/{page['name']}")
-            filings.extend(parse_filing_table(cik, older))
-        filings.sort(key=lambda f: (f.filing_date, f.accession_number), reverse=True)
+        pages = [_page(entry) for entry in raw["filings"].get("files", [])]
+        pages.sort(key=lambda p: p.filing_to or date.max, reverse=True)
         result = Submissions(
             cik=cik,
             name=raw["name"],
             tickers=tuple(raw.get("tickers") or ()),
             fiscal_year_end=raw.get("fiscalYearEnd") or None,
-            filings=tuple(filings),
+            filings=_newest_first(parse_filing_table(cik, raw["filings"]["recent"])),
+            older_pages=tuple(pages),
         )
         self._submissions[cik] = result
         return result
 
+    async def older_filings(self, cik: int, page: SubmissionsPage) -> tuple[Filing, ...]:
+        if page.name not in self._pages:
+            raw = await self.client.get_json(f"{DATA_API}/submissions/{page.name}")
+            self._pages[page.name] = _newest_first(parse_filing_table(cik, raw))
+        return self._pages[page.name]
+
+    async def iter_filings(self, cik: int, *, since: date | None = None) -> AsyncIterator[Filing]:
+        """Filings newest first. Older pages are fetched only when iteration reaches them, and
+        pages that end before `since` are never fetched (their filings are not yielded)."""
+        subs = await self.submissions(cik)
+        for filing in subs.filings:
+            yield filing
+        for page in subs.older_pages:
+            if since is not None and page.filing_to is not None and page.filing_to < since:
+                return
+            for filing in await self.older_filings(cik, page):
+                yield filing
+
     async def filing(self, cik: int, accession: str) -> Filing:
-        for f in (await self.submissions(cik)).filings:
-            if f.accession_number == accession:
-                return f
+        subs = await self.submissions(cik)
+        pages = list(subs.older_pages)
+        m = _ACCESSION_YEAR_RE.match(accession)
+        if m:  # the accession's middle part is the year it was assigned: try those pages first
+            yy = int(m.group(1))
+            year = 1900 + yy if yy >= 90 else 2000 + yy  # EDGAR accessions start in 1993
+            start, end = date(year, 1, 1), date(year + 1, 1, 31)
+            pages.sort(key=lambda p: not p.overlaps(start, end))
+        for filing in subs.filings:
+            if filing.accession_number == accession:
+                return filing
+        for page in pages:
+            for filing in await self.older_filings(cik, page):
+                if filing.accession_number == accession:
+                    return filing
         msg = f"no filing {accession} for CIK {cik}"
         raise NotFoundError(msg, hints=["Get filing ids from search_filings."])
 

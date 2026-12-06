@@ -98,10 +98,14 @@ def test_filings_and_section(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     _use(monkeypatch, test_sections._sec(), tmp_path)
     listing = runner.invoke(cli.app, ["filings", "AAPL", "--form", "10-K"])
     assert listing.exit_code == 0, listing.output
-    assert listing.stdout.splitlines()[0] == "Apple Inc. (AAPL, CIK 320193): 1 of 1 filings"
+    assert listing.stdout.splitlines()[0] == "Apple Inc. (AAPL, CIK 320193): 1 filings"
     assert "320193:0000320193-24-000123" in listing.stdout
-    as_json = runner.invoke(cli.app, ["filings", "AAPL", "--json"])
-    assert json.loads(as_json.stdout)["total_matches"] == 3
+    as_json = runner.invoke(cli.app, ["filings", "AAPL", "--json", "--limit", "2"])
+    listed = json.loads(as_json.stdout)
+    assert len(listed["filings"]) == 2
+    assert listed["has_more"]
+    more = runner.invoke(cli.app, ["filings", "AAPL", "--limit", "1"])
+    assert "more match" in more.stdout.splitlines()[0]
 
     mda = runner.invoke(cli.app, ["section", "320193:0000320193-24-000123", "MD&A"])
     assert mda.exit_code == 0, mda.output

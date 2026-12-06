@@ -110,10 +110,9 @@ def filings(
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
         return
-    shown = len(result.filings)
+    more = " (more match: raise --limit or filter by --form / --year)" if result.has_more else ""
     typer.echo(
-        f"{result.company} ({result.ticker}, CIK {result.cik}): "
-        f"{shown} of {result.total_matches} filings"
+        f"{result.company} ({result.ticker}, CIK {result.cik}): {len(result.filings)} filings{more}"
     )
     for f in result.filings:
         period = f.period_of_report.isoformat() if f.period_of_report else "-"

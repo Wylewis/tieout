@@ -46,13 +46,17 @@ def test_trim_submissions(builder: ModuleType) -> None:
             ("a4", "10-K", "2018-11-05", "2018-09-29", "old.htm"),
         ]
     )
-    raw = {"name": "X", "filings": {"recent": recent, "files": [{"name": "page.json"}]}}
+    pages = [{"name": "page.json", "filingFrom": "2015-01-01", "filingTo": "2019-12-31"}]
+    raw = {"name": "X", "filings": {"recent": recent, "files": pages}}
     trimmed = builder.trim_submissions(raw)
-    assert trimmed["filings"]["files"] == []
+    assert trimmed["filings"]["files"] == pages  # the page list stays: lookups may need it
     kept = trimmed["filings"]["recent"]
     assert kept["accessionNumber"] == ["a1", "a3"]
     assert kept["items"] == ["", "2.02,9.01"]
     assert trimmed["name"] == "X"
+    # An older page has the same columns at the top level.
+    page = builder.trim_submissions(recent)
+    assert page["accessionNumber"] == ["a1", "a3"]
 
 
 def test_trim_company_facts(builder: ModuleType) -> None:

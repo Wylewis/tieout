@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -15,8 +16,10 @@ from tieout.sec.edgar import (
 
 SUBS_URL = "https://data.sec.gov/submissions/CIK0000320193.json"
 OLDER_URL = "https://data.sec.gov/submissions/CIK0000320193-submissions-001.json"
+OLDEST_URL = "https://data.sec.gov/submissions/CIK0000320193-submissions-002.json"
 K25 = "0000320193-25-000079"
 Q25 = "0000320193-25-000073"
+K18 = "0000320193-18-000145"
 K09 = "0001193125-09-214859"
 
 
@@ -89,6 +92,17 @@ def test_parse_filing_index() -> None:
     assert instance.seq == 6
 
 
+def _older_page(accession: str, filed: str, report: str, doc: str) -> dict[str, list[str]]:
+    # Older pages carry the column arrays at the top level and fewer columns than `recent`.
+    return {
+        "accessionNumber": [accession],
+        "form": ["10-K"],
+        "filingDate": [filed],
+        "reportDate": [report],
+        "primaryDocument": [doc],
+    }
+
+
 def _sec() -> FakeSec:
     sec = FakeSec()
     sec.json(TICKERS_URL, TICKERS)
@@ -101,50 +115,77 @@ def _sec() -> FakeSec:
                 (Q25, "10-Q", "2025-08-01", "2025-06-28", "aapl-20250628.htm"),
                 (K25, "10-K", "2025-10-31", "2025-09-27", "aapl-20250927.htm"),
             ],
-            files=["CIK0000320193-submissions-001.json"],
+            files=[  # listed oldest first on purpose: the API must not rely on the order
+                ("CIK0000320193-submissions-002.json", "1994-01-26", "2014-12-31"),
+                ("CIK0000320193-submissions-001.json", "2015-01-01", "2019-12-31"),
+            ],
         ),
     )
-    sec.json(
-        OLDER_URL,
-        {
-            "accessionNumber": [K09],
-            "form": ["10-K"],
-            "filingDate": ["2009-10-27"],
-            "reportDate": ["2009-09-26"],
-            "primaryDocument": ["d10k.htm"],
-        },
-    )
+    sec.json(OLDER_URL, _older_page(K18, "2018-11-05", "2018-09-29", "10-k20189292018.htm"))
+    sec.json(OLDEST_URL, _older_page(K09, "2009-10-27", "2009-09-26", "d10k.htm"))
     return sec
 
 
+def _urls(sec: FakeSec) -> list[str]:
+    return [str(r.url) for r in sec.requests]
+
+
 @pytest.mark.anyio
-async def test_submissions_paginates_and_sorts(tmp_path: Path) -> None:
+async def test_submissions_reads_recent_and_lists_older_pages(tmp_path: Path) -> None:
     sec = _sec()
     api = sec.api(tmp_path)
     subs = await api.submissions(320193)
     assert subs.name == "Apple Inc."
     assert subs.tickers == ("AAPL",)
     assert subs.fiscal_year_end == "0928"
-    assert [f.accession_number for f in subs.filings] == [K25, Q25, K09]
-    old = subs.filings[-1]
-    assert old.primary_doc_description is None  # column absent in the older page
+    assert [f.accession_number for f in subs.filings] == [K25, Q25]
+    assert subs.filings[0].filing_id == f"320193:{K25}"
+    assert subs.filings[0].index_url.endswith(f"/000032019325000079/{K25}-index.htm")
+    assert [p.name for p in subs.older_pages] == [
+        "CIK0000320193-submissions-001.json",
+        "CIK0000320193-submissions-002.json",
+    ]
+    assert _urls(sec) == [SUBS_URL]  # older pages are not fetched up front
+    assert await api.submissions(320193) is subs  # memoized
+
+
+@pytest.mark.anyio
+async def test_iter_filings_fetches_older_pages_only_when_reached(tmp_path: Path) -> None:
+    sec = _sec()
+    api = sec.api(tmp_path)
+    recent = [f.accession_number async for f in api.iter_filings(320193, since=date(2020, 1, 1))]
+    assert recent == [K25, Q25]
+    assert OLDER_URL not in _urls(sec)
+
+    since_2016 = [
+        f.accession_number async for f in api.iter_filings(320193, since=date(2016, 1, 1))
+    ]
+    assert since_2016 == [K25, Q25, K18]
+    assert OLDEST_URL not in _urls(sec)
+
+    everything = [f async for f in api.iter_filings(320193)]
+    assert [f.accession_number for f in everything] == [K25, Q25, K18, K09]
+    old = everything[-1]
+    assert old.primary_doc_description is None  # column absent in older pages
     assert old.primary_doc_url == (
         "https://www.sec.gov/Archives/edgar/data/320193/000119312509214859/d10k.htm"
     )
-    assert subs.filings[0].filing_id == f"320193:{K25}"
-    assert subs.filings[0].index_url.endswith(f"/000032019325000079/{K25}-index.htm")
-
-    # Memoized: no second round of requests.
     before = len(sec.requests)
-    assert await api.submissions(320193) is subs
-    assert len(sec.requests) == before
+    assert len([f async for f in api.iter_filings(320193)]) == 4
+    assert len(sec.requests) == before  # pages are memoized
 
 
 @pytest.mark.anyio
 async def test_filing_lookup(tmp_path: Path) -> None:
-    api = _sec().api(tmp_path)
+    sec = _sec()
+    api = sec.api(tmp_path)
     filing = await api.filing(320193, K25)
     assert filing.form == "10-K"
+    assert _urls(sec) == [SUBS_URL]
+    # The accession's year (09) points at the page that covers 2009: the newer page is skipped.
+    old = await api.filing(320193, K09)
+    assert old.filing_date == date(2009, 10, 27)
+    assert _urls(sec) == [SUBS_URL, OLDEST_URL]
     with pytest.raises(NotFoundError):
         await api.filing(320193, "0000320193-99-000001")
 

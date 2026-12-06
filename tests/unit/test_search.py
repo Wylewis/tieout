@@ -49,7 +49,7 @@ async def test_default_lists_supported_forms_without_amendments(tmp_path: Path) 
     assert result.company == "Apple Inc."
     assert result.cik == 320193
     assert [f.form for f in result.filings] == ["10-K", "8-K", "10-Q", "10-K", "10-Q"]
-    assert result.total_matches == 5
+    assert not result.has_more
     k = result.filings[0]
     assert k.filing_id == "320193:0000320193-25-000079"
     assert k.primary_doc_url.endswith("/000032019325000079/k25.htm")
@@ -76,14 +76,16 @@ async def test_form_and_year_filters(tmp_path: Path) -> None:
     only_amendments = await search_filings(api, "AAPL", form="10-K/A")
     assert [f.form for f in only_amendments.filings] == ["10-K/A"]
     other = await search_filings(api, "AAPL", form="4")
-    assert other.total_matches == 1
+    assert len(other.filings) == 1
 
 
 @pytest.mark.anyio
-async def test_limit_keeps_total(tmp_path: Path) -> None:
+async def test_limit_reports_more(tmp_path: Path) -> None:
     result = await search_filings(_sec().api(tmp_path), "AAPL", limit=2)
     assert len(result.filings) == 2
-    assert result.total_matches == 5
+    assert result.has_more
+    exact = await search_filings(_sec().api(tmp_path), "AAPL", limit=5)
+    assert not exact.has_more
 
 
 @pytest.mark.anyio
