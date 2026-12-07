@@ -235,6 +235,21 @@ def _units(root: etree._Element) -> dict[str, str]:
     return out
 
 
+_TOP_RE = re.compile(r"top:\s*(-?\d+(?:\.\d+)?)px", re.I)
+
+
+def _line_top(el: etree._Element) -> int | None:
+    """Height of an absolutely positioned element. Some filings are PDF pages converted to HTML:
+    every word or cell is a `div` placed by `top`/`left`, with no `table` at all (General Mills'
+    fiscal 2022 10-K). Siblings at the same `top` are one visual line and are read as one block,
+    so a statement's row keeps its label and its figures together."""
+    style = el.get("style") or ""
+    if "absolute" not in style.lower():
+        return None
+    m = _TOP_RE.search(style)
+    return round(float(m.group(1))) if m else None
+
+
 def _in(el: etree._Element, ancestor_local: str) -> bool:
     parent = el.getparent()
     while parent is not None:
@@ -367,7 +382,9 @@ class _Builder:
         if text:
             self.blocks.append(Block(kind="text", text=text))
 
-    def walk(self, el: etree._Element) -> None:
+    def walk(self, el: etree._Element, *, same_line: bool = False) -> None:
+        """Walk `el` into blocks. `same_line`: an absolutely positioned element at the same
+        height as its previous sibling, so the same visual line (see `_line_top`)."""
         tag = _local(el)
         if not tag or tag in SKIP_TAGS:
             return
@@ -385,17 +402,21 @@ class _Builder:
         elif _is_ix(el, "nonnumeric"):
             self.add_dei(el)
         is_block = tag in BLOCK_TAGS
-        if is_block:
+        positioned = _line_top(el) is not None
+        if is_block and not same_line:
             self.flush()
-        if tag in CELL_TAGS or tag == "br":
+        if tag in CELL_TAGS or tag == "br" or same_line:
             self._buf.append(" ")
         if el.text:
             self._buf.append(el.text)
+        previous_top: int | None = None
         for child in el:
-            self.walk(child)
+            top = _line_top(child)
+            self.walk(child, same_line=top is not None and top == previous_top)
+            previous_top = top
             if child.tail:
                 self._buf.append(child.tail)
-        if is_block:
+        if is_block and not positioned:
             self.flush()
 
     def _data_table(self, el: etree._Element) -> bool:
