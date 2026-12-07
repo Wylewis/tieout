@@ -284,6 +284,17 @@ def test_which_errors_are_retried(error: str, retried: bool) -> None:
     assert retryable(error) is retried
 
 
+async def test_a_priced_model_that_reports_no_cost_stops_the_run(rig: Rig) -> None:
+    items = [xbrl_item(n) for n in range(1, 4)]
+    unknown = reply().model_copy(update={"cost": RunCost(requests=2, usd=None)})
+    fake = FakeOrchestrator({i.question: [unknown] for i in items})
+    cfg = config(items, concurrency=1)
+    outcome = await rig.runner(cfg, fake, priced=True).run(items)
+    assert len(outcome.results) == 1
+    assert outcome.stopped is not None
+    assert "no price known" in outcome.stopped
+
+
 async def test_a_free_model_is_not_capped(rig: Rig) -> None:
     items = [xbrl_item(n) for n in range(1, 4)]
     fake = FakeOrchestrator({i.question: [reply()] for i in items})

@@ -499,6 +499,7 @@ class EvalRunner:
         self.running = 0
         self.done = 0
         self._finished = anyio.Condition()  # notified each time a question finishes
+        self.unpriced = False  # a priced model returned no cost: the cap cannot be enforced
 
     # -- budget ---------------------------------------------------------------------------
 
@@ -513,12 +514,16 @@ class EvalRunner:
         """Whether `extra` more questions fit next to those running, at their own caps."""
         if not self._capped():
             return True
+        if self.unpriced:
+            return False
         reserved = (self.running + extra) * self._reserve()
         return self.spent + reserved <= self.config.max_usd
 
-    def _charge(self, usd: Decimal | None) -> None:
+    def _charge(self, usd: Decimal | None, *, priced: bool) -> None:
         if usd is not None:
             self.spent += usd
+        elif priced:
+            self.unpriced = True
 
     # -- one item -------------------------------------------------------------------------
 
@@ -537,7 +542,7 @@ class EvalRunner:
                     abstained=False,
                     error=f"{type(err).__name__}: {err}",
                 )
-            self._charge(answer.cost.usd)
+            self._charge(answer.cost.usd, priced=self.backend.priced)
             again = retryable(answer.error) and attempts < RETRY_ATTEMPTS and self._fits(0)
             if not again:
                 return answer, attempts
@@ -600,7 +605,7 @@ class EvalRunner:
         except AgentRunError as err:
             note = f"judge failed: {type(err).__name__}: {err}"[:300]
             return Grade(outcome="error", correct=False, close=False, note=note), None
-        self._charge(usd)
+        self._charge(usd, priced=self.judge_priced)
         return grade_financebench(fb.question, fb.answer, answer, statuses, verdict), usd
 
     async def _one(self, item: EvalItem, total: int) -> None:
@@ -661,7 +666,9 @@ class EvalRunner:
                 if not self._fits(1):
                     slots.release()
                     stopped = (
-                        f"spend cap: ${self.spent:.4f} spent of ${self.config.max_usd}; "
+                        f"no price known for {self.backend.spec}: the spend cap cannot be kept"
+                        if self.unpriced
+                        else f"spend cap: ${self.spent:.4f} spent of ${self.config.max_usd}; "
                         f"the next question may cost up to ${self._reserve()}"
                     )
                     break
