@@ -2,7 +2,7 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 4: datasets, eval harness, baseline (in progress)
+## Phase 4: datasets, eval harness, baseline (done, in review)
 
 Last updated: 2026-12-07.
 
@@ -66,7 +66,7 @@ Last updated: 2026-12-07.
 
 Test run on 2026-12-07: 595 passed, 4 live tests deselected; line + branch coverage 92%.
 
-### Pending
+### Pending (carried to Phase 5)
 
 - **A baseline on version 2:** the Sonnet 5.5 no-verifier configuration of the Phase 5 matrix,
   run on version 2, is the baseline its other configurations pair with (decision 044).
