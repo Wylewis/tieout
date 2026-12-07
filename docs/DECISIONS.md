@@ -573,3 +573,103 @@ another quantity than the question. A Phase 5 matrix will spend most of its budg
 set, so it should be right; the baseline's configuration reruns on version 2 as part of that
 matrix. The same aliases fed the agent's own tool, which returned Chevron's restricted-cash
 total when asked for cash.
+
+## 045. Table units from header cells and whole-document statements; Item 8 by its auditor's report (2026-12-07)
+
+**Decision.** The filing parser takes a table's units from its caption, then from each cell of
+its first three rows ("(millions, except footnotes)", "Millions of dollars"), then from the
+text just before the table, and last from units the document declares once for all of its
+tables: a short units line, or a sentence such as "All amounts are presented in millions of
+dollars, unless otherwise specified", which holds until the next declaration. When Item 8
+only points to statements printed under a later Item heading, they join Item 8 from the
+auditor's report heading that follows Item 8 to the end of the section that contains it.
+**Alternatives.** Units from captions and the preceding text only (misses the cases above);
+infer the scale from the size of the numbers (guesses where the filing states it).
+**Why.** Of the 18 test figures tie-out did not back in the version 1 baseline, 9 were correct
+figures in tables whose units the parser missed or in statements it did not place under
+Item 8. With the verifier on, they would have turned right answers into abstentions.
+**Where these fixes came from.** The failure classes behind this decision and decisions 046
+and 047 were found by reviewing the version 1 test run (decision 043), and the parser was
+checked on the filings where they appeared, which belong to test-split companies (Chevron,
+Deere, Target). The fixes are general rules tested on synthetic documents, and the agent was
+only run on dev, but the Phase 5 test numbers are not blind to these failure classes. So,
+decided before any Phase 5 test run: the matrix report gives every configuration's results
+without those three companies next to the full ones, and the full dev runs (decision 050)
+measure the changes on companies that review never looked at.
+
+## 046. Tie-out names rescaled and reversed derivations; derivations work in full units (2026-12-07)
+
+**Decision.** When a derivation does not reproduce its figure, tie-out also tries the
+recomputed value times 10^3, 10^6 or 10^9 and with the opposite sign; if one of those agrees,
+the hint says the expression rescales the amount or gives the opposite sign, so the repair
+round can fix it. The tool guidance says that TieOut recomputes in full units (no
+"/ 1000000" in an expression), that a reported value keeps its sign, that a change described
+in words may be a positive amount if its derivation computes earlier - later, and that no
+unit follows a figure's placeholder. Matching is unchanged: a hint explains a failure and
+never passes a figure (decisions 020-021).
+**Alternatives.** Accept a derivation that agrees after rescaling (a looser rule, and one more
+way for a wrong figure to pass); leave the model to abstain.
+**Why.** In the version 1 test baseline, six correct answers rescaled inside their derivation
+and two stated a decrease against later - earlier. Both fail tie-out for a reason the model
+can fix once it is named.
+
+## 047. The fabricated-figure oracle also reads the filings an answer cites (2026-12-07)
+
+**Decision.** A figure that no companyfacts value grounds is looked up in the filings the
+answer cites (its figures' sources and their derivations' inputs), restricted to the item's
+companies. Every number printed there, read by the oracle's own tag-stripping reader at
+scales 1, 10^3, 10^6 and 10^9, grounds the figure if it agrees at the figure's precision or a
+finer one. Cited filings are only fetched for figures XBRL leaves ungrounded.
+**Alternatives.** Reuse TieOut's filing parser (a parser bug would then hide in the system and
+in its grader at once); keep companyfacts only.
+**Why.** The version 1 baseline counted six correct figures printed only in Chevron's 10-K as
+fabricated, the known limitation of decision 039. A grader that shares code with what it grades
+cannot see that code's mistakes, so the reader uses no part of the verifier, calculator or
+parser.
+
+## 048. Replay by folder; an eval smoke on every PR (2026-12-07)
+
+**Decision.** `replay:<folder>` answers each question with the run saved for it, found by its
+first prompt and the number of model responses so far: stateless, so questions replay
+concurrently and a repair round gets the responses that followed. CI replays ten recorded dev
+answers of Haiku 5.5 with the verifier on (`tests/fixtures/eval-smoke/`: the traces, the
+3.2 MB of SEC responses they need and their grades) through `tieout eval run` with SEC
+offline, and fails if any grade differs.
+**Alternatives.** Call a model in CI (spends credits, and its answers change from run to run);
+unit tests only (a change in parsing, tie-out or grading that alters a real answer's grade
+would pass).
+**Why.** Everything that moves an eval number apart from the model (parser, tie-out, oracle,
+grading) runs end to end on real filings on every PR, at no cost. Reading cited filings only
+for ungrounded figures (decision 047) halved the fixture, from 6.1 MB.
+
+## 049. The ablation matrix: paired effects, a Pareto frontier, one plot in two themes (2026-12-07)
+
+**Decision.** `tieout eval matrix` takes runs over the same items of one version of a set (it
+refuses others) and reports, per configuration, accuracy, false abstention, fabricated
+figures, answers fabricating, citation precision, cost per question and median latency, with
+95% cluster-bootstrap intervals; per model, the paired difference of removing the verifier
+and of removing the calculator; and the Pareto frontier, where a run is on the frontier if it
+is more accurate than every cheaper run. The plot puts cost per question on a symmetric log
+axis, linear below $0.0001 so that $0 local runs appear; color says which configuration and
+marker shape repeats it, each model is named once above its runs, the frontier is a staircase
+and the intervals are bars. It is written in light and dark themes, as SVG with real text and
+as PNG.
+**Alternatives.** One plot per model; color by model (the configuration, which is the point,
+would need a second cue anyway); a linear cost axis (everything below Sonnet piles up at zero).
+**Why.** The thesis is a paired claim, the same questions with and without the verifier, so
+the effect is a paired difference with its own interval, not two intervals that overlap. The
+x position already says which model a point is; color is left for what was ablated.
+
+## 050. Matrix budget: Haiku and Sonnet in three configurations, no Opus, dev first (2026-12-07)
+
+**Decision.** Approved by Diego on 2026-12-07, with $8.29 of the month's $100 of credits
+spent: Haiku 5.5 and Sonnet 5.5, each full, without the verifier and without the calculator,
+on TieOut-XBRL test version 2 (estimated $1.5 and $16.4), each after a full dev run in the
+full configuration (estimated $0.25 and $3) that checks the Phase 5 changes before test.
+Sonnet without the verifier runs again because its Phase 4 run is on version 1 and older
+code (decision 044). Opus 5.5 full (estimated $11.6) is left out. qwen3.5:9b runs locally at
+$0; its share is sized from a 10-question dev run.
+**Alternatives.** The full plan with Opus (about $33); Haiku only (about $2, with no Sonnet run
+on the current code).
+**Why.** The verifier's effect is measured by the Haiku and Sonnet pairs; Opus would add one
+point on the frontier for more than half the matrix's cost.
