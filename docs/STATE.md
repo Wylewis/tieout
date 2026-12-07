@@ -2,7 +2,7 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 4: datasets, eval harness, baseline (done, in review)
+## Phase 4: datasets, eval harness, baseline (done, merged)
 
 Last updated: 2026-12-07.
 

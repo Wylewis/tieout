@@ -7,9 +7,9 @@ figure in an answer is checked against SEC XBRL data or the exact filing text an
 **verified in XBRL**, **found only in text** or **unverifiable**. When it can't back the figure
 that answers the question, it abstains instead of guessing.
 
-> **Status: Phase 4 of 6 done (in review).** The SEC data layer, the exact calculator, the
+> **Status: Phase 5 of 6 in progress.** The SEC data layer, the exact calculator, the
 > tie-out verifier, the MCP server, retrieval, the agent, the eval datasets and the harness are
-> done, and the first baseline has run (below). Next: the ablation matrix (Phase 5). See
+> done, and the first baseline has run (below); the ablation matrix is under way. See
 > [`docs/STATE.md`](docs/STATE.md) for what is done and how it was checked.
 
 ## Ask a question
