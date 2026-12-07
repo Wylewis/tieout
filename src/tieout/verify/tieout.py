@@ -82,6 +82,7 @@ DISAGREEMENTS = frozenset(
     {"contradicted", "scale_mismatch", "sign_mismatch", "period_mismatch", "unit_mismatch"}
 )
 MAX_EVIDENCE = 3
+UNKNOWN_SCALE = 1000  # in a money table without units, from here up
 MAX_INPUTS = 20
 _FACTORS = {3: "a thousand", 6: "a million", 9: "a billion"}
 
@@ -321,15 +322,28 @@ def prose_figures(text: str, block: int) -> list[PrintedFigure]:
     return out
 
 
+def _money_of_unknown_scale(table: TableData) -> bool:
+    """A table that states no units yet prints dollar amounts of 1,000 or more. Such tables
+    are in thousands or millions, said somewhere the parser did not tie to them (Coca-Cola's
+    derivatives table under its own footnotes), so their large numbers have no known scale."""
+    return table.scale is None and any(
+        "$" in cell and (value := parse_number(cell)) is not None and abs(value) >= UNKNOWN_SCALE
+        for row in table.rows
+        for cell in row[1:]
+    )
+
+
 def table_figures(table: TableData, block: int) -> list[PrintedFigure]:
     """Every number in a table, read at its printed precision and the table's scale.
 
     Statement tables say "(In millions, except per-share amounts)": rows about per-share
     amounts (by their label or the heading row above them) are read unscaled, and so are
     percentages. Everything else is read at the table's scale only, so "391,035" in a
-    millions table never backs a claim of $391,035.
+    millions table never backs a claim of $391,035. In a money table whose scale is unknown,
+    numbers of 1,000 or more back nothing: "$1,790" there may be $1,790 million.
     """
     out: list[PrintedFigure] = []
+    unknown_scale = _money_of_unknown_scale(table)
     heading = ""
     for row in table.rows:
         label, cells = (row[0], row[1:]) if row else ("", [])
@@ -352,6 +366,8 @@ def table_figures(table: TableData, block: int) -> list[PrintedFigure]:
                 out.append(
                     PrintedFigure(scaled, scaled_half, "number", block, table.table_id, excerpt)
                 )
+            elif unknown_scale and abs(value) >= UNKNOWN_SCALE:
+                continue
             else:
                 out.append(PrintedFigure(value, half, "number", block, table.table_id, excerpt))
     return out

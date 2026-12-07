@@ -307,6 +307,28 @@ def test_table_figures_apply_scale_except_per_share_rows() -> None:
     assert all(value != 0 for value, _ in figures)  # dashes are not figures
 
 
+def test_money_tables_without_units_back_no_large_figures() -> None:
+    """A table with dollar amounts but no units is in thousands or millions: "$1,790" there
+    must not back a claim of $1,790. Small amounts and other tables without units still count."""
+    money = TableData(
+        table_id="T83",
+        caption=None,
+        scale=None,
+        rows=[
+            ["", "December 31, 2024"],
+            ["Derivative assets", "$1,790"],
+            ["Netting", "1,676"],
+            ["Average price paid", "$67.25"],
+        ],
+    )
+    values = {f.value for f in table_figures(money, 0)}
+    assert values == {Decimal("67.25")}
+    stores = TableData(
+        table_id="T3", caption=None, scale=None, rows=[["", "Units"], ["Walmart U.S.", "3,566"]]
+    )
+    assert [f.value for f in table_figures(stores, 0)] == [Decimal(3566)]
+
+
 @pytest.mark.parametrize(
     ("start", "end", "shape"),
     [
