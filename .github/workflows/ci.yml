@@ -25,8 +25,9 @@ jobs:
           enable-cache: true
       # The agent extra (pydantic-ai) is light and tested here. The retrieval extra (torch,
       # sentence-transformers) is not: its tests use stand-in encoders and BM25.
+      # The plots extra (matplotlib) is here so mypy sees its types and the plot test runs.
       - name: Install (exactly what uv.lock says)
-        run: uv sync --locked --extra agent
+        run: uv sync --locked --extra agent --extra plots
       - name: Lint
         run: |
           uv run ruff check
