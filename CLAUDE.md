@@ -25,6 +25,7 @@ uv run tieout eval run --split dev --limit 10 --no-verify  # graded eval run; ca
 uv run tieout eval report <run_id> [--against <run_id>]    # metrics, 95% intervals, paired deltas
 uv run python scripts/build_xbrl_set.py --check  # rebuild TieOut-XBRL in memory, compare (needs .env)
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
+uv run python scripts/build_eval_smoke.py --run <run_id>  # re-record the CI eval smoke (needs .env)
 uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adversarial.md
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
 uv run python scripts/build_financebench_map.py  # rewrite evals/data/financebench_filings.csv
@@ -60,6 +61,8 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
   layout, read offline). Only recorded scenarios exist: a new one needs a fixture rebuild.
 - `tests/live/`: a few real SEC calls, deselected by default.
+- `tests/fixtures/eval-smoke/`: the CI eval smoke: ten recorded dev answers (`traces/`, replayed
+  with `replay:<folder>`), the SEC responses they need (`sec/`) and their grades.
 - `scripts/`: dev-time tools (fixture builder, edgartools cross-check, adversarial report).
 - `.mcp.json`: registers `tieout-mcp` for Claude Code in this project.
 - `docs/evidence/`: generated reports that back claims in `docs/STATE.md`.
