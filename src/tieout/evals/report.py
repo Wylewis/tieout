@@ -262,7 +262,7 @@ def markdown(s: Summary) -> str:
         "",
         f"{config}. {s.graded} of {s.planned} items graded.",
         "Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule "
-        "of three over companies.",
+        "of three over the items counted.",
         "",
         "| metric | value |",
         "|---|---|",

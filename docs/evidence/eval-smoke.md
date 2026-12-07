@@ -24,29 +24,30 @@ amounts the answer states. Run id `smoke-haiku-dev10-noverify`, commit `37e8406`
 ## Second run, on the rebuilt set
 
 Run id `smoke2-haiku-dev10-noverify`, commit `37e8406` with the fixes uncommitted (committed as
-`f98a235`, `a0fd370`); report regenerated with `tieout eval report` after `afd2b39`.
+`f98a235`, `a0fd370`); report regenerated with `tieout eval report` after the interval rule
+settled (decision 041).
 
 `anthropic:claude-haiku-5-5`, verifier off, calculator on. 10 of 10 items graded.
-Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule of three over companies.
+Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule of three over the items counted.
 
 | metric | value |
 |---|---|
-| accuracy | 100.0% [57.1, 100.0] (n=10) |
-| answerable accuracy | 100.0% [57.1, 100.0] (n=9) |
-| within 1% | 100.0% [57.1, 100.0] (n=9) |
+| accuracy | 100.0% [70.0, 100.0] (n=10) |
+| answerable accuracy | 100.0% [66.7, 100.0] (n=9) |
+| within 1% | 100.0% [66.7, 100.0] (n=9) |
 | correct abstention | 100.0% [0.0, 100.0] (n=1) |
-| false abstention | 0.0% [0.0, 42.9] (n=9) |
-| fabricated figures | 0.0% [0.0, 42.9] (n=23) |
-| answers with a fabricated figure | 0.0% [0.0, 42.9] (n=9) |
-| citation precision | 100.0% [57.1, 100.0] (n=23) |
-| errors | 0.0% [0.0, 42.9] (n=10) |
+| false abstention | 0.0% [0.0, 33.3] (n=9) |
+| fabricated figures | 0.0% [0.0, 13.0] (n=23) |
+| answers with a fabricated figure | 0.0% [0.0, 33.3] (n=9) |
+| citation precision | 100.0% [87.0, 100.0] (n=23) |
+| errors | 0.0% [0.0, 30.0] (n=10) |
 
 Outcomes: right 9, abstained 1
 Graded by: exact 9, abstention 1
 
 | accuracy by language | value |
 |---|---|
-| en | 100.0% [25.0, 100.0] (n=5) |
+| en | 100.0% [40.0, 100.0] (n=5) |
 | es | 100.0% [40.0, 100.0] (n=5) |
 
 | accuracy by kind | value |
