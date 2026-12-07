@@ -35,11 +35,39 @@ def parse_number(text: str) -> Decimal | None:
     return -value if negative else value
 
 
-_SCALE_RE = re.compile(r"\bin\s+(thousands|millions|billions)\b", re.I)
+_WORD = r"(thousands|millions|billions)\b"
+_SCALE_RE = re.compile(
+    rf"\bin\s+(?:\$\s*)?{_WORD}"  # "(In millions, except ...)", "dollars in thousands"
+    rf"|\(\s*(?:\$\s*)?{_WORD}"  # "(millions, except footnotes)", "($ millions)"
+    rf"|^\W*{_WORD}\s+of\s+(?:u\.s\.\s+)?dollars\b",  # "Millions of dollars" heading a table
+    re.I,
+)
+# A line that states the units of what follows: "Millions of dollars, except per-share amounts",
+# "(In millions, except per share data)", "(Dollars in millions)".
+_UNITS_LINE_RE = re.compile(
+    r"^\W*(?:\(\s*)?(?:\$\s*)?(?:(?:u\.s\.\s+)?dollars\s+)?(?:in\s+)?(?:\$\s*)?"
+    rf"{_WORD}\s*(?:of\s+(?:u\.s\.\s+)?dollars\b|[,)]|$)",  # not "Millions of customers ..."
+    re.I,
+)
+_UNLESS_RE = re.compile(r"\bunless\s+otherwise\s+(?:specified|stated|noted|indicated)\b", re.I)
+UNITS_LINE_CHARS = 120
 _SCALES = {"thousands": Decimal(1_000), "millions": Decimal(1_000_000), "billions": Decimal(10**9)}
 
 
 def detect_scale(text: str) -> Decimal | None:
-    """'(In millions, except per-share amounts)' → Decimal(1000000)."""
+    """'(In millions, except per-share amounts)', '(millions)', 'Millions of dollars'
+    → Decimal(1000000)."""
     m = _SCALE_RE.search(text)
-    return _SCALES[m.group(1).lower()] if m else None
+    return _SCALES[next(g for g in m.groups() if g).lower()] if m else None
+
+
+def declared_scale(text: str) -> Decimal | None:
+    """The units a line or sentence states for everything after it, if it states them: a units
+    line ("Millions of dollars, except per-share amounts") or a sentence such as "All amounts
+    are presented in millions of dollars, unless otherwise specified." """
+    if len(text) <= UNITS_LINE_CHARS and (m := _UNITS_LINE_RE.match(text)):
+        return _SCALES[m.group(1).lower()]
+    for sentence in re.split(r"(?<=\.)\s+", text):
+        if _UNLESS_RE.search(sentence) and (scale := detect_scale(sentence)) is not None:
+            return scale
+    return None

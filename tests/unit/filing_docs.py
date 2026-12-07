@@ -234,6 +234,28 @@ def ten_k_f_pages() -> bytes:
     return f"<html {NS}><body>{body}</body></html>".encode()
 
 
+def ten_k_financial_section_inside_item_14() -> bytes:
+    """Chevron's layout: Items 7 and 8 point to a financial section printed after Item 14."""
+    body = f"""
+<div>Item 7. Management&#8217;s Discussion and Analysis</div>
+<p>The information is on pages FS-2 to FS-25.</p>
+<div>Item 8. Financial Statements and Supplementary Data</div>
+<p>The information is on pages FS-26 to FS-90.</p>
+<div>Item 9A. Controls and Procedures</div><p>{LOREM}</p>
+<div>Item 14. Principal Accountant Fees and Services</div><p>{LOREM}</p>
+<div>Millions of dollars, except per-share amounts</div>
+<p>Financial results discussed by management. {LOREM}</p>
+<div>Report of Independent Registered Public Accounting Firm</div>
+<p>We have audited the accompanying consolidated balance sheet. {LOREM}</p>
+<div>Consolidated Balance Sheet</div>
+<table><tr><td>At December 31</td></tr><tr><td></td><td>2025</td><td>2024</td></tr>
+<tr><td>Cash and cash equivalents</td><td>$6,293</td><td>$6,781</td></tr></table>
+<div>Item 15. Exhibits and Financial Statement Schedules</div><p>{LOREM}</p>
+<div>Item 16. Form 10-K Summary</div><p>None.</p>
+"""
+    return f"<html {NS}><body>{body}</body></html>".encode()
+
+
 LEGACY_HTML = (
     b"<HTML><BODY><P>Item 1. Business<P>We make things &amp; sell them."
     b"<P>Item 7. Management&#146;s Discussion<P>Sales rose. <BR>Costs fell.</BODY></HTML>"
