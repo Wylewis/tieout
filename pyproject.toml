@@ -16,11 +16,14 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "bm25s>=0.3.17",
     "httpx>=0.29,<1",
     "lxml>=6.2.1",
     "mcp>=2.3.0,<3",
+    "numpy>=2.5.5",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pystemmer>=3.1.0",
     "typer>=0.29.3",
 ]
 
@@ -30,6 +33,14 @@ tieout-mcp = "tieout.mcp_server.server:main"
 
 [project.urls]
 Repository = "https://github.com/Wylewis/tieout"
+
+[project.optional-dependencies]
+agent = [
+    "pydantic-ai-slim[anthropic,openai]>=2.79.0",
+]
+retrieval = [
+    "sentence-transformers>=6.3.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.14"]
@@ -94,6 +105,17 @@ warn_unreachable = true
 [[tool.mypy.overrides]]
 module = ["edgar", "edgar.*"]  # edgartools: dev-time cross-check only, not installed by default
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Untyped (bm25s, PyStemmer) or optional and heavy (the retrieval extra): treated as Any, the
+# same whether or not the extra is installed, so local and CI type checks agree.
+module = [
+    "bm25s", "bm25s.*", "Stemmer",
+    "sentence_transformers", "sentence_transformers.*",
+    "transformers", "transformers.*", "torch", "torch.*",
+]
+ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
