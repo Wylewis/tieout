@@ -1,4 +1,5 @@
-"""Command line for the SEC tools: `tieout filings | fact | frame | section`.
+"""Command line: `tieout ask` answers a question; `filings | fact | frame | section | search`
+are the SEC tools on their own.
 
 Each command prints a short human summary; `--json` prints the full result, which is the same
 model an agent receives through MCP. Misses exit with status 1 and print the hints.
@@ -9,7 +10,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated
+from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 from pydantic import BaseModel
@@ -19,10 +21,14 @@ from tieout.config import Settings, get_settings
 from tieout.errors import NotFoundError, TieOutError
 from tieout.filings.search import FilingSearchResult, search_filings
 from tieout.filings.sections import SectionPage, SectionReader
+from tieout.retrieval.search import FilingSearcher, FilingSearchHits
 from tieout.sec.client import SecClient
 from tieout.sec.edgar import EdgarApi
 from tieout.xbrl.facts import SelectionPolicy, XbrlFactResult, get_xbrl_fact
 from tieout.xbrl.frames import FrameResult, get_frame
+
+if TYPE_CHECKING:
+    from tieout.agent.schema import Answer
 
 app = typer.Typer(
     name="tieout",
@@ -213,3 +219,116 @@ def section(
     )
     typer.echo(f"source {result.source_url}\n")
     typer.echo(result.text)
+
+
+def _searcher(reader: SectionReader) -> FilingSearcher:
+    settings = get_settings()
+    return FilingSearcher(
+        reader,
+        mode=settings.retrieval_mode,
+        embedder=settings.embedder,
+        cache_dir=settings.cache_dir,
+    )
+
+
+@app.command()
+def search(
+    filing_id: Annotated[str, typer.Argument(help="CIK:ACCESSION from `tieout filings`.")],
+    query: Annotated[str, typer.Argument(help="What to find: 'revenue by segment' ...")],
+    k: Annotated[int, typer.Option("-k", help="How many passages or tables.")] = 5,
+    as_json: JsonFlag = False,
+) -> None:
+    """The passages and tables of one filing that best match a query."""
+
+    async def job(api: EdgarApi) -> FilingSearchHits:
+        return await _searcher(SectionReader(api)).search(filing_id, query, k)
+
+    result = _run(job)
+    if as_json:
+        typer.echo(result.model_dump_json(indent=2))
+        return
+    typer.echo(f"{result.form} {result.filing_id}: {result.total_chunks} chunks ({result.mode})")
+    for hit in result.hits:
+        where = " / ".join(x for x in (hit.item, hit.title, hit.table_id) if x)
+        typer.echo(f"\n[{hit.chunk_id}] {where} (score {hit.score:.3f})")
+        typer.echo(hit.text[:600] + ("..." if len(hit.text) > 600 else ""))
+
+
+def _cost_line(answer: Answer) -> str:
+    c = answer.cost
+    usd = "unpriced" if c.usd is None else f"${c.usd:.4f}"
+    cached = f" ({c.cache_read_tokens:,} cached)" if c.cache_read_tokens else ""
+    return (
+        f"{answer.model}: {c.requests} requests, {c.tool_calls} tool calls, "
+        f"{c.input_tokens:,} input tokens{cached}, {c.output_tokens:,} output, {usd}, "
+        f"{answer.seconds:.1f} s"
+    )
+
+
+@app.command()
+def ask(
+    question: Annotated[str, typer.Argument(help="In English or Spanish.")],
+    model: Annotated[
+        str | None,
+        typer.Option(help="provider:model, e.g. anthropic:claude-haiku-5-5 or ollama:qwen3.5:9b."),
+    ] = None,
+    verify: Annotated[
+        bool, typer.Option("--verify/--no-verify", help="Tie out figures, repair, abstain.")
+    ] = True,
+    calc: Annotated[
+        bool, typer.Option("--calc/--no-calc", help="Give the model the calculator.")
+    ] = True,
+    max_usd: Annotated[
+        str | None, typer.Option(help="Stop once the model calls cost more than this (USD).")
+    ] = None,
+    trace: Annotated[bool, typer.Option(help="Write a JSONL trace to the cache.")] = True,
+    as_json: JsonFlag = False,
+) -> None:
+    """Answer a question from SEC filings, with every figure tied out and cited."""
+    try:
+        from tieout.agent.backends import build_backend  # noqa: PLC0415 - agent extra
+        from tieout.agent.orchestrator import AskOptions, Orchestrator  # noqa: PLC0415
+        from tieout.agent.render import render_text  # noqa: PLC0415
+    except ImportError:
+        typer.secho("error: `ask` needs the agent extra: uv sync --extra agent", err=True)
+        raise typer.Exit(1) from None
+    from tieout.verify.tieout import TieOutChecker  # noqa: PLC0415
+
+    settings = get_settings()
+    try:
+        budget = Decimal(max_usd) if max_usd else settings.max_usd_per_question
+    except InvalidOperation:
+        typer.secho(f"error: --max-usd {max_usd!r} is not a number", err=True)
+        raise typer.Exit(2) from None
+    options = AskOptions(
+        verify=verify,
+        calc=calc,
+        max_usd=budget,
+        trace_dir=settings.cache_dir / "traces" if trace else None,
+    )
+
+    async def job(api: EdgarApi) -> Answer:
+        backend = build_backend(model or settings.model, settings)
+        reader = SectionReader(api)
+        orchestrator = Orchestrator(
+            backend,
+            api=api,
+            reader=reader,
+            searcher=_searcher(reader),
+            checker=TieOutChecker(api, reader),
+            options=options,
+        )
+        return await orchestrator.ask(question)
+
+    answer = _run(job)
+    if as_json:
+        typer.echo(answer.model_dump_json(indent=2))
+    else:
+        typer.echo(render_text(answer))
+        typer.echo("")
+        typer.secho(_cost_line(answer), dim=True)
+        if answer.trace_path:
+            typer.secho(f"trace: {answer.trace_path}", dim=True)
+    if answer.error:
+        typer.secho(f"error: {answer.error}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1)
