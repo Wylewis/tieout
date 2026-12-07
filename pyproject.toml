@@ -18,6 +18,7 @@ classifiers = [
 dependencies = [
     "httpx>=0.29,<1",
     "lxml>=6.2.1",
+    "mcp>=2.3.0,<3",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "typer>=0.29.3",
@@ -25,6 +26,7 @@ dependencies = [
 
 [project.scripts]
 tieout = "tieout.cli:app"
+tieout-mcp = "tieout.mcp_server.server:main"
 
 [project.urls]
 Repository = "https://github.com/Wylewis/tieout"
@@ -76,6 +78,7 @@ ignore = [
 "tests/**" = ["S101", "PLR0915", "S311"]
 "scripts/**" = ["T201"]
 "src/tieout/cli.py" = ["PLR0917"]  # Typer turns each parameter into a CLI argument or option
+"src/tieout/mcp_server/server.py" = ["PLR0917"]  # each parameter is a field of the tool's schema
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

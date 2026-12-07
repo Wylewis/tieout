@@ -22,6 +22,7 @@ from tieout.sec.client import SecClient
 from tieout.sec.edgar import EdgarApi, parse_filing_id
 from tieout.xbrl.facts import get_xbrl_fact
 from tieout.xbrl.frames import get_frame
+from tieout.xbrl.periods import parse_period
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "sec"
 
@@ -63,6 +64,20 @@ REPORTED = [
 ]
 
 
+# Older filings do not always name periods the way the company does today: Walmart's say fy=2013
+# for its fiscal 2014 (and NVIDIA's likewise until 2015), NVIDIA's 10-Q for the quarter that
+# ended 2010-05-02 says fp=Q2, Target's 10-Q for Q3 2022 says fy=2023. Each must still be
+# reachable under the name the company's latest 10-K uses.
+HISTORIC = [
+    ("WMT", "revenue", "FY2014", "476294000000", "2014-01-31"),
+    ("WMT", "revenue", "FY2013", "468651000000", "2013-01-31"),
+    ("NVDA", "revenue", "FY2014", "4130000000", "2014-01-26"),
+    ("NVDA", "revenue", "Q1 FY2011", "1001813000", "2010-05-02"),
+    ("NVDA", "revenue", "Q2 FY2011", "811208000", "2010-08-01"),
+    ("TGT", "revenue", "Q3 FY2022", "26518000000", "2022-10-29"),
+]
+
+
 @pytest.mark.parametrize("case", REPORTED, ids=lambda c: "-".join(c[:3]))
 async def test_reported_values(api: EdgarApi, case: tuple[str, str, str, str, str]) -> None:
     ticker, metric, period, value, end = case
@@ -72,6 +87,19 @@ async def test_reported_values(api: EdgarApi, case: tuple[str, str, str, str, st
     assert result.period_end is not None
     assert result.period_end.isoformat() == end
     assert result.form == "10-K"
+
+
+@pytest.mark.parametrize("case", HISTORIC, ids=lambda c: "-".join(c[:3]))
+async def test_old_periods_go_by_the_latest_10k_naming(
+    api: EdgarApi, case: tuple[str, str, str, str, str]
+) -> None:
+    ticker, metric, period, value, end = case
+    result = await get_xbrl_fact(api, ticker, metric, period)
+    assert result.found, result.hints
+    assert (result.value, str(result.period_end)) == (Decimal(value), end)
+    asked = parse_period(period)
+    assert result.fiscal_year == asked.fiscal_year
+    assert result.fiscal_period == (f"Q{asked.quarter}" if asked.quarter else "FY")
 
 
 async def test_statement_value_beats_rounded_proxy_value(api: EdgarApi) -> None:

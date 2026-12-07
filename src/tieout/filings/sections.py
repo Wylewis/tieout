@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -97,6 +98,22 @@ def paginate(doc: ParsedDocument, key: str, page_chars: int = PAGE_CHARS) -> lis
     return pages
 
 
+@dataclass(frozen=True)
+class Located:
+    """A filing document resolved for reading: `key` is the section (None: the whole document)."""
+
+    filing: Filing
+    doc: ParsedDocument
+    key: str | None
+    url: str
+    label: str | None = None  # how to name the section to a reader ("EX-99.1")
+
+    def block_indexes(self) -> list[int]:
+        if self.key is None:
+            return list(range(len(self.doc.blocks)))
+        return [i for start, end in self.doc.sections[self.key].spans for i in range(start, end)]
+
+
 class SectionReader:
     """Fetches, parses (once per document) and serves filing sections."""
 
@@ -112,28 +129,42 @@ class SectionReader:
             self._parsed[target] = parse_document(raw, form=form)
         return self._parsed[target]
 
-    async def get_section(self, filing_id: str, item: str, page: int = 1) -> SectionPage:
+    async def locate(self, filing_id: str, item: str | None = None) -> Located:
+        """The parsed document behind a filing, or one of its exhibits, and the section to read.
+
+        `item` names an Item ('7', 'MD&A', 'Part II Item 1A', '2.02') or an exhibit ('EX-99.1');
+        None means the whole primary document.
+        """
         cik, accession = parse_filing_id(filing_id)
         filing = await self.api.filing(cik, accession)
-        company = (await self.api.submissions(cik)).name
-
-        exhibit = _EXHIBIT_RE.match(item.strip())
+        exhibit = _EXHIBIT_RE.match(item.strip()) if item else None
         if exhibit:
-            return await self._exhibit(filing, f"EX-{exhibit.group('num')}", page, company)
-
+            return await self._exhibit(filing, f"EX-{exhibit.group('num')}")
         doc = await self.document(filing)
+        if item is None:
+            return Located(filing=filing, doc=doc, key=None, url=filing.primary_doc_url)
         available = list(doc.sections)
         key = resolve_item(item, filing.form, available)
         if key not in doc.sections:
             msg = f"item {item!r} ({key}) not found in {filing.form} {filing_id}"
             raise NotFoundError(msg, hints=[f"Available items: {', '.join(available) or 'none'}"])
+        return Located(filing=filing, doc=doc, key=key, url=filing.primary_doc_url)
+
+    async def get_section(self, filing_id: str, item: str, page: int = 1) -> SectionPage:
+        located = await self.locate(filing_id, item)
+        assert located.key is not None  # noqa: S101 - locate returns a key whenever item is given
+        company = (await self.api.submissions(located.filing.cik)).name
         return self._page(
-            doc, key, page, filing=filing, company=company, url=filing.primary_doc_url
+            located.doc,
+            located.key,
+            page,
+            filing=located.filing,
+            company=company,
+            url=located.url,
+            item_label=located.label,
         )
 
-    async def _exhibit(
-        self, filing: Filing, doc_type: str, page: int, company: str | None
-    ) -> SectionPage:
+    async def _exhibit(self, filing: Filing, doc_type: str) -> Located:
         docs = await self.api.filing_documents(filing)
         match = next((d for d in docs if d.doc_type.upper() == doc_type.upper()), None)
         if match is None:
@@ -150,9 +181,7 @@ class SectionReader:
             raise NotFoundError(msg, hints=[f"Exhibits in this filing: {', '.join(types)}"])
         doc = await self.document(filing, match.url)
         doc.sections = {"all": _whole(doc, match.description or doc_type)}
-        return self._page(
-            doc, "all", page, filing=filing, company=company, url=match.url, item_label=doc_type
-        )
+        return Located(filing=filing, doc=doc, key="all", url=match.url, label=doc_type)
 
     @staticmethod
     def _page(
