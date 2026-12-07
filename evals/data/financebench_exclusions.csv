@@ -1,0 +1,4 @@
+financebench_id,reason
+financebench_id_00460,"reference answer counts all stores, the question asks for Best Buy stores (patronus-ai/financebench issue 7)"
+financebench_id_00494,"asks what a forecast for FY2023 is without saying when it is asked (patronus-ai/financebench issue 5)"
+financebench_id_00651,"asks what a forecast for FY2023 is without saying when it is asked (patronus-ai/financebench issue 5)"
