@@ -114,37 +114,53 @@ def test_hints_are_actionable() -> None:
     assert len("1 +" * 400) > MAX_EXPRESSION_CHARS
 
 
-# Property: on random expression trees the calculator agrees with exact rational arithmetic.
+# Property: on random expression trees the calculator agrees with exact rational arithmetic,
+# within the rounding error its 34 significant digits allow. That error is tracked per node:
+# a relative bound alone fails on cancellation (a - b with a ~ b keeps the absolute error of
+# a and b, which is large next to a small result).
 
 _LITERALS = st.decimals(
     min_value=Decimal(-(10**12)), max_value=Decimal(10**12), places=4, allow_nan=False
 )
+_ULP = Fraction(1, 10**33)  # one rounding at 34 significant digits moves x by under |x| * 1e-33
 
 
 @st.composite
-def _expression(draw: st.DrawFn, depth: int = 0) -> tuple[str, Fraction]:
+def _expression(draw: st.DrawFn, depth: int = 0) -> tuple[str, Fraction, Fraction]:
+    """(source, exact value, bound on |computed - exact|)."""
     if depth >= 4 or draw(st.booleans()):
         d = draw(_LITERALS)
         text = format(d, "f")
-        return (f"({text})" if d < 0 else text), Fraction(text)
-    left_text, left = draw(_expression(depth + 1))
-    right_text, right = draw(_expression(depth + 1))
+        return (f"({text})" if d < 0 else text), Fraction(text), Fraction(0)  # read exactly
+    left_text, left, el = draw(_expression(depth + 1))
+    right_text, right, er = draw(_expression(depth + 1))
     op = draw(st.sampled_from(["+", "-", "*", "/"]))
-    if op == "/" and right == 0:
-        op = "+"
-    value = {"+": left + right, "-": left - right, "*": left * right}.get(op)
-    if value is None:
+    if op == "/" and abs(right) <= er:
+        op = "+"  # the computed divisor could be zero
+    if op == "+":
+        value, err = left + right, el + er
+    elif op == "-":
+        value, err = left - right, el + er
+    elif op == "*":
+        value, err = left * right, abs(left) * er + abs(right) * el + el * er
+    else:
         value = left / right
-    return f"({left_text} {op} {right_text})", value
+        err = (el * abs(right) + abs(left) * er) / (abs(right) * (abs(right) - er))
+    return f"({left_text} {op} {right_text})", value, err + (abs(value) + err) * _ULP
 
 
 @given(_expression())
-def test_agrees_with_fractions(case: tuple[str, Fraction]) -> None:
-    text, exact = case
-    value = Fraction(calculate(text).value)
-    # Each division rounds to 34 significant digits; four levels stay well within 1e-25.
-    tolerance = max(abs(exact), Fraction(1)) * Fraction(1, 10**25)
-    assert abs(value - exact) <= tolerance
+def test_agrees_with_fractions(case: tuple[str, Fraction, Fraction]) -> None:
+    text, exact, bound = case
+    assert abs(Fraction(calculate(text).value) - exact) <= bound
+
+
+def test_cancellation_keeps_the_absolute_error_of_its_operands() -> None:
+    """Found by Hypothesis: 34 digits of -1000000000.0000666... leave ~1e-24 of absolute
+    error, which survives the subtraction that brings the result down to 3.33."""
+    text = "(-999999996.6668) - ((0.0001 / (-0.0006)) + (-999999999.8334))"
+    error = abs(Fraction(calculate(text).value) - Fraction(49999, 15000))
+    assert 0 < error < Fraction(1, 10**23)
 
 
 @given(
