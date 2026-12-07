@@ -1,4 +1,4 @@
-"""`tieout-mcp`: TieOut's six tools as an MCP server (stdio).
+"""`tieout-mcp`: TieOut's seven tools as an MCP server (stdio).
 
 Every tool returns a Pydantic model, so clients get an output schema and structured content with
 the provenance (URLs, accession numbers, exact periods). Two kinds of misses:
@@ -17,8 +17,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
-from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
@@ -26,26 +25,46 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from tieout import __version__
-from tieout.calc.engine import FUNCTION_HELP, CalcResult, calculate
+from tieout import __version__, tool_args
+from tieout.calc.engine import CalcResult, calculate
 from tieout.config import Settings, get_settings
-from tieout.errors import TieOutError
+from tieout.errors import TieOutError, explain
 from tieout.filings.search import FilingSearchResult, search_filings
 from tieout.filings.sections import SectionPage, SectionReader
+from tieout.retrieval.search import FilingSearcher, FilingSearchHits
 from tieout.sec.client import SecClient
 from tieout.sec.edgar import EdgarApi
+from tieout.tool_args import (
+    MAX_FILINGS,
+    Concept,
+    Expression,
+    FactFiling,
+    FactPeriod,
+    FilingId,
+    Form,
+    FrameLimit,
+    FramePeriod,
+    FrameTickers,
+    Hits,
+    Item,
+    Page,
+    Policy,
+    Query,
+    Ticker,
+    Unit,
+    Variables,
+    Year,
+)
 from tieout.verify.tieout import Claim, TieOutChecker, TieOutResult
 from tieout.xbrl.facts import XbrlFactResult, get_xbrl_fact
 from tieout.xbrl.frames import FrameResult, get_frame
-
-MAX_FILINGS = 100
-MAX_FRAME_ROWS = 100
 
 INSTRUCTIONS = """\
 TieOut answers questions about US-listed companies from their SEC filings and ties out every
 figure to what the company reported.
 
-- Find filings with search_filings; read Items and exhibits with get_section.
+- Find filings with search_filings; find passages with search_filing and read Items and
+  exhibits with get_section.
 - Take reported numbers from get_xbrl_fact: exact periods, the filing, and its URL.
 - Do every calculation with calculate, never in your head.
 - Before stating a figure, check it with tie_out. Say which figures are verified_xbrl or
@@ -55,21 +74,6 @@ figure to what the company reported.
 SEC = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True)
 LOCAL = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
 
-Ticker = Annotated[
-    str, Field(description="Ticker (AAPL) or CIK. Exxon Mobil's filings are under CIK 34088.")
-]
-Concept = Annotated[
-    str,
-    Field(
-        description="A common metric (revenue, net_income, total_assets, eps_diluted, "
-        "operating_cash_flow, ...) or an XBRL concept (us-gaap:Assets)."
-    ),
-]
-Unit = Annotated[
-    str | None, Field(description="USD, USD/shares, shares, pure. Default: the concept's own.")
-]
-FilingId = Annotated[str, Field(description="'CIK:ACCESSION', as search_filings returns it.")]
-
 
 @dataclass(frozen=True)
 class Tools:
@@ -78,15 +82,11 @@ class Tools:
     api: EdgarApi
     reader: SectionReader
     checker: TieOutChecker
+    searcher: FilingSearcher
 
 
 def _tools(ctx: Context[Tools, Any]) -> Tools:
     return ctx.request_context.lifespan_context
-
-
-def _explain(err: Exception) -> str:
-    hints: list[str] = getattr(err, "hints", [])
-    return "\n".join([str(err), *(f"hint: {h}" for h in hints)])
 
 
 @contextmanager
@@ -95,18 +95,26 @@ def _caller_errors() -> Iterator[None]:
     try:
         yield
     except TieOutError as err:
-        raise ToolError(_explain(err)) from err
+        raise ToolError(explain(err)) from err
     except ValueError as err:  # period and unit parsers say which formats they accept
         raise ToolError(str(err)) from err
 
 
 def build_server(settings: Settings | None = None) -> MCPServer[Tools]:
+    config = settings or get_settings()
+
     @asynccontextmanager
     async def lifespan(_: MCPServer[Tools]) -> AsyncIterator[Tools]:
-        async with SecClient(settings or get_settings()) as client:
+        async with SecClient(config) as client:
             api = EdgarApi(client)
             reader = SectionReader(api)
-            yield Tools(api, reader, TieOutChecker(api, reader))
+            searcher = FilingSearcher(
+                reader,
+                mode=config.retrieval_mode,
+                embedder=config.embedder,
+                cache_dir=config.cache_dir,
+            )
+            yield Tools(api, reader, TieOutChecker(api, reader), searcher)
 
     srv: MCPServer[Tools] = MCPServer(
         "tieout", instructions=INSTRUCTIONS, version=__version__, lifespan=lifespan
@@ -115,15 +123,14 @@ def build_server(settings: Settings | None = None) -> MCPServer[Tools]:
     @srv.tool(
         name="search_filings",
         title="Search SEC filings",
-        description="A company's 10-K, 10-Q and 8-K filings, newest first. Each carries a "
-        "filing_id to pass to get_section, get_xbrl_fact and tie_out.",
+        description=tool_args.SEARCH_FILINGS,
         annotations=SEC,
     )
     async def search_filings_tool(
         ticker: Ticker,
         ctx: Context[Tools, Any],
-        form: Annotated[str | None, Field(description="10-K, 10-Q or 8-K.")] = None,
-        year: Annotated[int | None, Field(description="Year of the period covered.")] = None,
+        form: Form = None,
+        year: Year = None,
         include_amendments: Annotated[
             bool, Field(description="Include amended filings (10-K/A ...).")
         ] = False,
@@ -143,50 +150,47 @@ def build_server(settings: Settings | None = None) -> MCPServer[Tools]:
 
     @srv.tool(
         title="Read a filing section",
-        description="One Item of a 10-K or 10-Q (Item 7, MD&A, Risk Factors, Part II Item 1A) "
-        "or an 8-K Item or exhibit (2.02, EX-99.1) as text, with tables as Markdown under "
-        "ids like [Table T12] and their units. Long sections come in pages; "
-        "available_items lists what the filing has.",
+        description=tool_args.GET_SECTION,
         annotations=SEC,
     )
     async def get_section(
         filing_id: FilingId,
-        item: Annotated[str, Field(description="Item 7, MD&A, Risk Factors, 2.02, EX-99.1 ...")],
+        item: Item,
         ctx: Context[Tools, Any],
-        page: Annotated[int, Field(ge=1, description="Page of a long section, from 1.")] = 1,
+        page: Page = 1,
     ) -> SectionPage:
         with _caller_errors():
             return await _tools(ctx).reader.get_section(filing_id, item, page)
 
     @srv.tool(
+        name="search_filing",
+        title="Search one filing",
+        description=tool_args.SEARCH_FILING,
+        annotations=SEC,
+    )
+    async def search_filing(
+        filing_id: FilingId,
+        query: Query,
+        ctx: Context[Tools, Any],
+        k: Hits = 5,
+    ) -> FilingSearchHits:
+        with _caller_errors():
+            return await _tools(ctx).searcher.search(filing_id, query, k)
+
+    @srv.tool(
         name="get_xbrl_fact",
         title="Get a reported XBRL value",
-        description="The value a company reported to SEC for one concept and fiscal period, "
-        "with its exact dates, the filing it comes from and links. Fiscal years follow the "
-        "company's own naming (Walmart's FY2025 ended 2025-01-31). A restated value comes "
-        "with the first-reported one in alternatives. found=false means SEC has no such "
-        "value; the hints say what to try.",
+        description=tool_args.GET_XBRL_FACT,
         annotations=SEC,
     )
     async def get_xbrl_fact_tool(
         ticker: Ticker,
         concept: Concept,
-        period: Annotated[
-            str,
-            Field(
-                description="FY2024, Q2 2024, 2024-09-28 (an instant, for balance sheet "
-                "items) or 2023-10-01..2024-09-28."
-            ),
-        ],
+        period: FactPeriod,
         ctx: Context[Tools, Any],
         unit: Unit = None,
-        filing_id: Annotated[
-            str | None, Field(description="Only values reported in this filing.")
-        ] = None,
-        policy: Annotated[
-            Literal["latest", "original"],
-            Field(description="latest: as most recently reported; original: as first filed."),
-        ] = "latest",
+        filing_id: FactFiling = None,
+        policy: Policy = "latest",
     ) -> XbrlFactResult:
         with _caller_errors():
             return await get_xbrl_fact(
@@ -202,24 +206,16 @@ def build_server(settings: Settings | None = None) -> MCPServer[Tools]:
     @srv.tool(
         name="get_frame",
         title="Compare companies",
-        description="One concept across companies for a calendar period, from SEC frames. "
-        "Frames use calendar periods and may carry a rounded figure from a proxy or "
-        "8-K, so confirm one company's number with get_xbrl_fact.",
+        description=tool_args.GET_FRAME,
         annotations=SEC,
     )
     async def get_frame_tool(
         concept: Concept,
-        period: Annotated[
-            str, Field(description="CY2024, CY2024Q1, or CY2024Q4I (instant, quarter end).")
-        ],
+        period: FramePeriod,
         ctx: Context[Tools, Any],
         unit: Unit = None,
-        tickers: Annotated[
-            list[str] | None, Field(description="Only these companies. Default: the largest.")
-        ] = None,
-        limit: Annotated[
-            int, Field(ge=1, le=MAX_FRAME_ROWS, description="At most this many companies.")
-        ] = 20,
+        tickers: FrameTickers = None,
+        limit: FrameLimit = 20,
     ) -> FrameResult:
         with _caller_errors():
             return await get_frame(
@@ -229,31 +225,19 @@ def build_server(settings: Settings | None = None) -> MCPServer[Tools]:
     @srv.tool(
         name="calculate",
         title="Calculate exactly",
-        description="Exact decimal arithmetic with every step shown. Numbers, variable "
-        f"names, + - * / ** and parentheses, and {FUNCTION_HELP}. Percentages are numbers "
-        "(12.5), not '12.5%'. Pass reported values as variables to keep them exact.",
+        description=tool_args.CALCULATE,
         annotations=LOCAL,
     )
     async def calculate_tool(
-        expression: Annotated[
-            str, Field(description="e.g. pct_change(rev23, rev24) or (a - b) / b * 100")
-        ],
-        variables: Annotated[
-            dict[str, Decimal] | None,
-            Field(description="Name to value, e.g. {'rev24': '391035000000'}."),
-        ] = None,
+        expression: Expression,
+        variables: Variables = None,
     ) -> CalcResult:
         with _caller_errors():
             return calculate(expression, variables)
 
     @srv.tool(
         title="Tie out a figure",
-        description="Check a figure against what the company reported: verified_xbrl (an "
-        "XBRL value agrees at the precision shown), found_in_text (printed in the cited "
-        "filing, no XBRL value to compare), or unverifiable, with a reason (contradicted, "
-        "scale_mismatch, sign_mismatch, period_mismatch, no_evidence, ...) and the evidence. "
-        "Give concept and period to check XBRL, filing_id to check the text, and a "
-        "derivation for a computed figure.",
+        description=tool_args.TIE_OUT,
         annotations=SEC,
     )
     async def tie_out(

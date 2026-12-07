@@ -1,8 +1,8 @@
 {
   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm",
-  "fetched_at": "2026-12-06T22:16:35.858354Z",
+  "fetched_at": "2026-12-07T15:38:57.607932Z",
   "status": 200,
   "content_type": "text/html",
-  "sha256": "1a783bab4d33b14bfd309db08bac75345f6308298abdec9e30deba735319195f",
-  "size": 5482974
+  "sha256": "fc3be3f9ae7ce9dca65857265f3e4b63f1c7e0bcd5e6d06943b3f4196c2b0ba1",
+  "size": 5482969
 }

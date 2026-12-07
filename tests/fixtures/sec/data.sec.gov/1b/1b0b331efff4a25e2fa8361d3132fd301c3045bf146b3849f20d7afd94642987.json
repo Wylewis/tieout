@@ -1,8 +1,8 @@
 {
   "url": "https://data.sec.gov/submissions/CIK0000019617.json",
-  "fetched_at": "2026-12-06T22:16:35.445091Z",
+  "fetched_at": "2026-12-07T15:38:57.011536Z",
   "status": 200,
   "content_type": "application/json",
-  "sha256": "d29f120162c24186b8c466a5c76baa68fd8c063ca2a890fec3e248cd40a3945d",
+  "sha256": "3e94e184b54c830298e192fd234db76e3a36aaab75eba93aa00c053a0b38c280",
   "size": 15086
 }

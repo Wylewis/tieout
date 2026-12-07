@@ -1,6 +1,6 @@
 {
   "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/ProfitLoss/USD/CY2024.json",
-  "fetched_at": "2026-12-06T22:16:35.590643Z",
+  "fetched_at": "2026-12-07T15:38:57.226372Z",
   "status": 200,
   "content_type": "application/json",
   "sha256": "956a7a8ae8d84fc7e66e7c1a12cc519f9557be616e74c0434e12325e00786852",
