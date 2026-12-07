@@ -9,7 +9,14 @@ import pytest
 from tests.unit.test_report import config, result
 from tieout.errors import ConfigError
 from tieout.evals.harness import ItemResult, RunConfig
-from tieout.evals.matrix import Matrix, build_matrix, config_name, matrix_markdown, model_name
+from tieout.evals.matrix import (
+    Matrix,
+    build_matrix,
+    config_name,
+    excluding,
+    matrix_markdown,
+    model_name,
+)
 
 HAIKU, SONNET, QWEN = (
     "anthropic:claude-haiku-5-5",
@@ -114,3 +121,15 @@ def test_model_names() -> None:
     assert model_name(HAIKU) == "Haiku 5.5"
     assert model_name(QWEN) == "qwen3.5:9b (local)"
     assert model_name("replay:runs") == "replay:runs"
+
+
+def test_a_company_is_left_out_of_every_run() -> None:
+    # q1 is a cross-company question that also asks about C0; q0 and q5 are C0's own
+    kept = excluding(RUNS, ["c0"], {"q1-en": ["C1", "C0"]})
+    for cfg, results in kept:
+        assert cfg.item_ids == [i for i in IDS if i not in {"q0-en", "q1-en", "q5-en"}]
+        assert set(results) == set(cfg.item_ids)
+    m = build_matrix(kept, ["c0"])
+    assert m.items == 7
+    assert m.companies_excluded == ["C0"]
+    assert "## tieout-xbrl dev, without C0: 6 configurations, 7 items each" in matrix_markdown(m)

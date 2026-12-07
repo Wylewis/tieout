@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, cast
 
 import typer
 from pydantic import BaseModel
@@ -533,19 +533,32 @@ def eval_matrix(
         Path | None,
         typer.Option(help="Write the Pareto plot as <plot>-light/-dark .svg and .png."),
     ] = None,
+    exclude: Annotated[
+        list[str] | None,
+        typer.Option(help="Leave out every question about this company (ticker; repeat)."),
+    ] = None,
     as_json: JsonFlag = False,
 ) -> None:
     """Runs side by side: metrics, paired ablation effects, the Pareto frontier."""
     try:
         from tieout.evals import harness as h  # noqa: PLC0415 - agent extra
-        from tieout.evals.matrix import build_matrix, matrix_markdown  # noqa: PLC0415
+        from tieout.evals.matrix import build_matrix, excluding, matrix_markdown  # noqa: PLC0415
     except ImportError:
         typer.secho("error: `eval` needs the agent extra: uv sync --extra agent", err=True)
         raise typer.Exit(1) from None
     root = h.runs_dir(get_settings().cache_dir)
     try:
         runs = [(h.read_config(root / r), h.read_results(root / r)) for r in run_ids]
-        matrix = build_matrix(runs)
+        if exclude:
+            tickers: dict[str, list[str]] = {}
+            if runs and runs[0][0].dataset == "tieout-xbrl":
+                from tieout.evals.xbrl_set import Split, read_items  # noqa: PLC0415
+
+                split = cast("Split", runs[0][0].split)  # dev or test: the harness wrote it
+                tickers = {i.id: i.tickers for i in read_items(split)}
+            build_matrix(runs)  # refuses runs over different items before any are dropped
+            runs = excluding(runs, exclude, tickers)
+        matrix = build_matrix(runs, exclude or ())
     except TieOutError as err:
         typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None

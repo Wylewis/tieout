@@ -3,11 +3,13 @@ runs no other run beats on both accuracy and cost (the Pareto frontier).
 
 Every run must have read the same items (same dataset, split and data hash): differences are
 then paired item by item, and an ablation's effect is the same model with one part removed.
+`excluding` drops the items about some companies from every run first (a sensitivity check
+fixed before the runs, decision 045).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -62,6 +64,7 @@ class Matrix(BaseModel):
     split: str
     data: str
     items: int
+    companies_excluded: list[str] = []
     rows: list[Row]
     ablations: list[Ablation]
 
@@ -83,7 +86,36 @@ def _pareto(rows: list[Row]) -> None:
             best = _accuracy(r)
 
 
-def build_matrix(runs: Sequence[tuple[RunConfig, dict[str, ItemResult]]]) -> Matrix:
+Runs = Sequence[tuple[RunConfig, dict[str, ItemResult]]]
+
+
+def excluding(
+    runs: Runs, companies: Collection[str], tickers: Mapping[str, Sequence[str]]
+) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
+    """The runs without every item about one of `companies`: an item is about the companies
+    `tickers` lists for it (both of a cross-company question), or else about its cluster."""
+    drop = {c.upper() for c in companies}
+
+    def about(item_id: str, results: dict[str, ItemResult]) -> set[str]:
+        if item_id in tickers:
+            return {t.upper() for t in tickers[item_id]}
+        result = results.get(item_id)
+        return {result.cluster.upper()} if result is not None else set()
+
+    out = []
+    for config, results in runs:
+        kept = [i for i in config.item_ids if not about(i, results) & drop]
+        out.append(
+            (
+                config.model_copy(update={"item_ids": kept}),
+                {i: results[i] for i in kept if i in results},
+            )
+        )
+    return out
+
+
+def build_matrix(runs: Runs, companies_excluded: Collection[str] = ()) -> Matrix:
+    """`companies_excluded` only labels the result: filter the runs with `excluding`."""
     if not runs:
         msg = "name at least one run"
         raise ConfigError(msg)
@@ -128,6 +160,7 @@ def build_matrix(runs: Sequence[tuple[RunConfig, dict[str, ItemResult]]]) -> Mat
         split=first.split,
         data=first.data,
         items=len(first.item_ids),
+        companies_excluded=sorted(c.upper() for c in companies_excluded),
         rows=rows,
         ablations=ablations,
     )
@@ -142,8 +175,9 @@ def _points(m: Metric | None) -> str:
 
 
 def matrix_markdown(m: Matrix) -> str:
+    without = f", without {', '.join(m.companies_excluded)}" if m.companies_excluded else ""
     lines = [
-        f"## {m.dataset} {m.split}: {len(m.rows)} configurations, {m.items} items each",
+        f"## {m.dataset} {m.split}{without}: {len(m.rows)} configurations, {m.items} items each",
         "",
         "Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule "
         "of three over the items counted. Cost: API-equivalent USD per question at list "
