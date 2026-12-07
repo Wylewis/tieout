@@ -185,3 +185,35 @@ def test_legacy_html() -> None:
 
 def test_markdown_of_empty_table() -> None:
     assert TableData(table_id="T9", rows=[]).to_markdown() == ""
+
+
+NOTES = b"""<html><body>
+<p>The following tables show the Company's financial statement details as of September 26, 2026
+and September 27, 2025 (in millions):</p>
+<div>Inventories</div>
+<table><tr><td></td><td>2026</td><td>2025</td></tr>
+<tr><td>Components</td><td>$10,447</td><td>$2,124</td></tr>
+<tr><td>Finished goods</td><td>1,953</td><td>3,824</td></tr></table>
+<div>Other Current Liabilities</div>
+<table><tr><td></td><td>2026</td><td>2025</td></tr>
+<tr><td>Income taxes payable</td><td>$5,287</td><td>$13,016</td></tr>
+<tr><td>Other</td><td>51,034</td><td>49,000</td></tr></table>
+<p>The Company repurchased 499 million shares for $90.7 billion during 2026, as reported in a
+press release. The table below lists the shares bought each month and the average price paid,
+both as printed: share counts are not scaled, and this paragraph names no units at its end.</p>
+<table><tr><td></td><td>Shares</td><td>Price</td></tr>
+<tr><td>October</td><td>12,345</td><td>$230.12</td></tr>
+<tr><td>November</td><td>23,456</td><td>$231.45</td></tr></table>
+</body></html>"""
+
+
+def test_units_come_from_the_sentence_that_introduces_a_run_of_tables() -> None:
+    """Notes often state units once ('... as follows (in millions):') above a heading and
+    several tables. Reading them unscaled would make '$5,287' look like dollars."""
+    tables = parse_document(NOTES).tables
+    assert tables["T1"].scale == Decimal(1_000_000)  # the intro is two blocks up
+    assert tables["T2"].scale == Decimal(1_000_000)  # shares the run's units
+    assert tables["T3"].scale is None  # prose that names no units ends the run
+    head = tables["T2"].to_markdown().split("\n")[0]
+    assert head == "[Table T2] Other Current Liabilities (in millions)"
+    assert tables["T3"].to_markdown().split("\n")[0] == "[Table T3]"

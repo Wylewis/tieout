@@ -43,6 +43,9 @@ CELL_TAGS = frozenset({"td", "th"})
 SKIP_TAGS = frozenset({"script", "style", "head", "title", "noscript"})
 
 MAX_HEADING_CHARS = 220
+SCALE_NAMES = {Decimal(1_000): "thousands", Decimal(10**6): "millions", Decimal(10**9): "billions"}
+SCALE_LOOKBACK_BLOCKS = 4  # intro, heading, and page artifacts between them and the table
+SCALE_TAIL_CHARS = 200  # the units close the introducing sentence
 TOC_GAP_CHARS = 400
 
 
@@ -65,6 +68,8 @@ class TableData(BaseModel):
             return ""
         padded = [[c.replace("|", "\\|") for c in r] + [""] * (width - len(r)) for r in self.rows]
         head = f"[Table {self.table_id}]" + (f" {self.caption}" if self.caption else "")
+        if self.scale is not None and detect_scale(self.caption or "") is None:
+            head += f" (in {SCALE_NAMES.get(self.scale, format(self.scale, ','))})"
         lines = [head, "| " + " | ".join(padded[0]) + " |", "|" + " --- |" * width]
         lines += ["| " + " | ".join(r) + " |" for r in padded[1:]]
         return "\n".join(lines)
@@ -421,12 +426,25 @@ class _Builder:
         self.tables[table_id] = TableData(
             table_id=table_id,
             caption=caption,
-            scale=detect_scale(caption or "") or detect_scale(header_text),
+            scale=(
+                detect_scale(caption or "") or detect_scale(header_text) or self._context_scale()
+            ),
             rows=rows,
             fact_ids=fact_ids,
         )
         self.blocks.append(Block(kind="table", text=f"[Table {table_id}]", table_id=table_id))
         return True
+
+    def _context_scale(self) -> Decimal | None:
+        """Units stated before the caption: '... as follows (in millions):' ends the paragraph
+        that introduces one or more tables, often with a short heading in between."""
+        for block in reversed(self.blocks[-SCALE_LOOKBACK_BLOCKS:]):
+            if block.kind == "table" and block.table_id:
+                return self.tables[block.table_id].scale  # a run of tables shares its intro
+            found = detect_scale(block.text[-SCALE_TAIL_CHARS:])
+            if found or len(block.text) > MAX_HEADING_CHARS:
+                return found  # a paragraph that names no units ends the run
+        return None
 
     def _caption(self) -> str | None:
         """The short text right before a table, if it reads like a caption."""
