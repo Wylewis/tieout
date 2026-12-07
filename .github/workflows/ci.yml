@@ -23,8 +23,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+      # The agent extra (pydantic-ai) is light and tested here. The retrieval extra (torch,
+      # sentence-transformers) is not: its tests use stand-in encoders and BM25.
       - name: Install (exactly what uv.lock says)
-        run: uv sync --locked
+        run: uv sync --locked --extra agent
       - name: Lint
         run: |
           uv run ruff check
