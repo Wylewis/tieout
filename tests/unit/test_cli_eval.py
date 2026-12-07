@@ -24,14 +24,15 @@ def cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-def save_run(cache: Path, run_id: str, correct: bool | None = None) -> None:
+def save_run(cache: Path, run_id: str, correct: bool | None = None, data: str = "hash") -> None:
     rows = ROWS
     if correct is not None:
         rows = [
             r.model_copy(update={"grade": r.grade.model_copy(update={"correct": correct})})
             for r in ROWS
         ]
-    run_dir, _ = open_run(config([r.id for r in rows], run_id), runs_dir(cache))
+    run_config = config([r.id for r in rows], run_id).model_copy(update={"data": data})
+    run_dir, _ = open_run(run_config, runs_dir(cache))
     (run_dir / "results.jsonl").write_text("".join(r.model_dump_json() + "\n" for r in rows))
 
 
@@ -60,6 +61,14 @@ def test_a_saved_run_is_reported_and_compared(cache: Path) -> None:
     assert metrics["graded"] == 7
     as_json = runner.invoke(cli.app, ["eval", "report", "run-a", "--json"])
     assert json.loads(as_json.stdout)["outcomes"]["right"] == 2
+
+
+def test_runs_on_different_versions_of_a_set_are_not_paired(cache: Path) -> None:
+    save_run(cache, "run-v1")
+    save_run(cache, "run-v2", data="rebuilt")
+    result = runner.invoke(cli.app, ["eval", "report", "run-v2", "--against", "run-v1"])
+    assert result.exit_code == 1
+    assert "different versions of the dataset" in result.output
 
 
 @pytest.mark.usefixtures("cache")

@@ -501,6 +501,15 @@ def eval_report(
     except TieOutError as err:
         typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
+    if other is not None and other[0].data != config.data:
+        # Item ids are reused across rebuilds of a set: a pair would compare different questions.
+        typer.secho(
+            f"error: {against} and {run_id} ran on different versions of the dataset; "
+            "their items do not pair",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(1)
     summary = summarize(config, results)
     text = write_report(root / run_id, summary)
     if as_json:
