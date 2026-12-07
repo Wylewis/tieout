@@ -511,13 +511,17 @@ retrieval mode (decision 035); tuning anything else on it would make its number 
 **Decision.** Every metric is a ratio of sums with a 95% percentile interval from 10,000
 resamples of companies (seed 2026); paired differences between configurations reuse the same
 draws. At 0% or 100%, where resampling has no spread, the open side is the rule of three over
-the number of companies.
-**Alternatives.** Resampling questions; BCa intervals; Wilson intervals per metric.
+the items (or figures) counted: below 3/n.
+**Alternatives.** Resampling questions; BCa intervals; Wilson intervals per metric; the rule
+of three over companies.
 **Why.** Questions about one company fail together (a fiscal calendar misread, an odd tag), so
 resampling questions overstates certainty: on synthetic data with ten all-right and ten
 all-wrong companies, the clustered interval is more than twice as wide. The first smoke report
-showed "100.0% [100.0, 100.0]" for ten items, which says nothing; the rule of three gives
-[57.1, 100.0] for seven companies.
+showed "100.0% [100.0, 100.0]" for ten items, which says nothing. The rule of three over
+companies was tried first and dropped: on the dev baseline's 210 answerable items (15
+companies), 208 right got [97.1, 100.0] from the bootstrap, while 210 right would have got
+[80.0, 100.0]: two more successes would have widened it. With no failure at all there is no
+clustering of failures to correct for, so counting items is the bound.
 
 ## 042. Eval runs: resumable, capped before they spend, held-out gate (2026-12-07)
 
@@ -533,3 +537,17 @@ times the per-question cap); a fixed list of items for smoke runs; no gate, a co
 **Why.** Diego's credits are the budget, so a run must not be able to spend past its cap
 whatever happens; a crash or a rate limit must not cost a rerun; and a test number is only
 honest if the test set was run once per configuration, which the log makes checkable.
+
+## 043. A final run is reported as run; defects it reveals in the set are listed apart (2026-12-07)
+
+**Decision.** The baseline's test number is the one the locked set gave: 96.5% accuracy. Its
+14 wrong answers trace to seven questions whose gold measures another quantity than the
+question asks (`docs/evidence/eval-baseline.md`); they are listed with the evidence, and the
+statement that the model answered all 400 right against the filings is made next to the
+official number, never in its place. Nothing in the set, the generator or the agent was
+changed after the run; how the set is corrected is Diego's decision (Phase 4 pending).
+**Alternatives.** Report the number without the defective items; fix the generator, rebuild
+and rerun quietly; drop the run.
+**Why.** A held-out number is credible because nothing was adjusted after seeing it. A
+corrected number computed after the fact is a different, weaker claim, so it is labeled as
+such, and the defects stay visible to anyone checking the set.

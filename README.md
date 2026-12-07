@@ -9,8 +9,8 @@ that answers the question, it abstains instead of guessing.
 
 > **Status: Phase 4 of 6 in progress.** The SEC data layer, the exact calculator, the tie-out
 > verifier, the MCP server, retrieval and the agent are done; the eval datasets and harness are
-> built and smoke-tested, and the baseline runs come next. See [`docs/STATE.md`](docs/STATE.md)
-> for what is done and how it was checked.
+> built, and the first baseline has run (below). See [`docs/STATE.md`](docs/STATE.md) for what
+> is done and how it was checked.
 
 ## Ask a question
 
@@ -129,6 +129,19 @@ the verifier), citation precision, errors, cost and latency, by language and que
 95% intervals from a bootstrap over companies. A ten-question smoke run on Claude Haiku 5.5
 costs about $0.0009 a question ([report](docs/evidence/eval-smoke.md)); it found and fixed a
 bug in the set's gold rules before any test run.
+
+**Baseline: Claude Sonnet 5.5, verifier off** ([report and failure review](docs/evidence/eval-baseline.md)):
+
+| TieOut-XBRL | accuracy | declined rightly | false abstention | fabricated figures | citation precision | cost / question |
+| --- | --- | --- | --- | --- | --- | --- |
+| dev (240) | 99.2% [97.5, 100.0] | 30 of 30 | 0 | 0.3% | 99.1% | $0.0119 |
+| test, final (400) | 96.5% [92.5, 99.5] | 50 of 50 | 0 | 0.7% | 97.9% | $0.0135 |
+
+The test number is reported as the locked set gave it, but all 14 wrong answers trace to seven
+questions whose gold measures another quantity than the one asked (Chevron's and Target's
+cash, Duke Energy's revenue); the model's answers match the filings, and so do the six figures
+the oracle flags as fabricated. The set is at ceiling for Sonnet without the verifier, so the
+verifier's effect has to show on weaker models and on FinanceBench (Phase 5).
 
 ## How it is checked
 
