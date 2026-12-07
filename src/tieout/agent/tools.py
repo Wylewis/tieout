@@ -52,7 +52,7 @@ from tieout.tool_args import (
 from tieout.xbrl.facts import get_xbrl_fact as fetch_fact
 from tieout.xbrl.frames import get_frame as fetch_frame
 
-AGENT_MAX_FILINGS = 20
+AGENT_MAX_FILINGS = 10  # enough to pick one; the model narrows with form and year
 
 
 @dataclass

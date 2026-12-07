@@ -354,3 +354,50 @@ async def test_messages_sent_to_the_model_carry_the_tool_results(rig: Rig) -> No
     assert content["value"] == "391035000000"
     assert "source_url" in content
     assert all(v is not None for v in content.values())  # nulls are dropped to save tokens
+
+
+async def test_every_tool_runs_on_recorded_data(rig: Rig) -> None:
+    def with_the_filing(messages: list[ModelMessage]) -> list[ModelResponsePart]:
+        [found] = [
+            p
+            for m in messages
+            if isinstance(m, ModelRequest)
+            for p in m.parts
+            if isinstance(p, ToolReturnPart) and p.tool_name == "search_filings"
+        ]
+        filing_id = cast(dict[str, Any], found.content)["filings"][0]["filing_id"]
+        return [
+            call("get_section", filing_id=filing_id, item="Item 7"),
+            call("search_filing", filing_id=filing_id, query="net sales by segment", k=3),
+            call("get_frame", concept="revenue", period="CY2024", tickers=["AAPL", "MSFT"]),
+            call(
+                "calculate", expression="pct_change(a, b)", variables={"a": "383285", "b": "391035"}
+            ),
+        ]
+
+    answer, script = await rig.ask(
+        QUESTION,
+        [call("search_filings", ticker="AAPL", form="10-K", year=2026)],
+        with_the_filing,
+        [RIGHT],
+    )
+    assert not answer.abstained
+    tools = [e for e in read_events(answer.trace_path) if e["kind"] == "tool"]
+    assert [t["name"] for t in tools] == [
+        "search_filings",
+        "get_section",
+        "search_filing",
+        "get_frame",
+        "calculate",
+    ]
+    assert all(t["error"] is None for t in tools)
+    returns = {
+        p.tool_name: cast(dict[str, Any], p.content)
+        for m in script.seen[-1]
+        if isinstance(m, ModelRequest)
+        for p in m.parts
+        if isinstance(p, ToolReturnPart)
+    }
+    assert returns["search_filing"]["mode"] == "bm25"
+    assert returns["calculate"]["value"].startswith("2.02199")
+    assert returns["get_section"]["title"].startswith("Management")
