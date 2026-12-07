@@ -7,14 +7,23 @@ import pytest
 from tieout.evals.stats import cluster_bootstrap, paired_difference
 
 
-def test_all_right_or_all_wrong_gets_the_rule_of_three_over_companies() -> None:
+def test_all_right_or_all_wrong_gets_the_rule_of_three() -> None:
     clusters = [f"c{i % 10}" for i in range(40)]
     right = cluster_bootstrap([1.0] * 40, clusters)
-    assert (right.value, right.low, right.high, right.n, right.clusters) == (1.0, 0.7, 1.0, 40, 10)
+    assert (right.value, right.high, right.n, right.clusters) == (1.0, 1.0, 40, 10)
+    assert right.low == pytest.approx(1 - 3 / 40)
     none = cluster_bootstrap([0.0] * 40, clusters, [2.0] * 40)
-    assert (none.value, none.low, none.high, none.n) == (0.0, 0.0, 0.3, 80)
+    assert (none.value, none.low, none.n) == (0.0, 0.0, 80)
+    assert none.high == pytest.approx(3 / 80)  # over the 80 figures counted
     few = cluster_bootstrap([1.0, 1.0], ["a", "b"])
-    assert (few.low, few.high) == (0.0, 1.0)  # two companies say little
+    assert (few.low, few.high) == (0.0, 1.0)  # two items say little
+
+
+def test_one_more_success_never_widens_the_interval() -> None:
+    clusters = [f"c{i // 14}" for i in range(210)]
+    almost = cluster_bootstrap([1.0] * 208 + [0.0] * 2, clusters)
+    every = cluster_bootstrap([1.0] * 210, clusters)
+    assert every.low >= almost.low
 
 
 def test_a_mean_that_is_not_a_proportion_keeps_its_interval() -> None:
