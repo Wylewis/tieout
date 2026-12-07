@@ -111,16 +111,21 @@ Pinning actions to SHAs means a moved or compromised tag cannot change what CI r
 **Why.** LiteLLM had two PyPI supply-chain compromises in 2026 (March and October). A
 provider-agnostic loop is available without it.
 
-## 013. Claude access without paid API keys (open, decide before Phase 3)
+## 013. Claude through the Max plan's API credits (closed 2026-12-07: option A)
 
 **Context.** Diego's constraint: use his Claude Max subscription, no paid API providers.
-**Option A (recommended).** The Max plan's included monthly API credits, claimed by linking a
-Console organization; one agent loop (`pydantic-ai`) for every model, real cost numbers, and it
-doesn't consume interactive Claude Code limits.
-**Option B.** The Claude Agent SDK on the subscription login, locked down (no built-in tools,
-strict MCP config, no settings or memory). Allowed for individual use, but thousands of eval
-runs are a grey area, and Claude would run in a different loop than the open model, a confound
-in the ablations.
+**Decision.** Option A: the Max plan's included monthly API credits, claimed in a Console
+organization. Authentication is the `ant auth login` profile (OAuth, inference scope): no API
+key in `.env` or anywhere else; `AsyncAnthropic()` with no arguments picks the profile up. An
+`ANTHROPIC_API_KEY` in the environment or `.env` still works, for anyone running TieOut with
+their own key. Haiku 5.5 is the default model; Sonnet or Opus runs and full ablations are
+sized and approved before they run.
+**Alternatives.** Option B: the Claude Agent SDK on the subscription login, locked down (no
+built-in tools, strict MCP config, no settings or memory).
+**Why.** One agent loop (`pydantic-ai`) for every model, so the ablations compare models and
+not harnesses; real token counts and list-price costs; and the interactive Claude Code limits
+stay untouched. Option B is allowed for individual use, but thousands of eval runs are a grey
+area, and Claude would run in a different loop than the open model, a confound.
 
 ## 014. Demo on Cloudflare (2026-12-05)
 
@@ -267,3 +272,165 @@ measured on every test run rather than once. Alterations that still agree with a
 at the precision shown are dropped, so the set never asks the verifier to reject a figure that
 is right. The text cases are built from values the cited 10-K reports in its own XBRL, so a
 "true" text case is one the filing really prints.
+
+## 026. FinanceBench documents mapped to EDGAR filings by fiscal year (2026-12-07)
+
+**Decision.** Each FinanceBench 10-K and 10-Q (`doc_name` such as `3M_2022_10K`) is mapped to
+one EDGAR accession in `evals/data/financebench_filings.csv`, committed (our own data, no
+FinanceBench text). A 10-K is the one whose period of report falls in the named fiscal year,
+taking the year as that of the period end minus ten days, so a 52/53-week year that ends on
+January 1 belongs to the year before. A 10-Q is the one that SEC's companyfacts list with the
+named fiscal year and quarter (the filing's own `fy` and `fp`, from its cover facts). The
+dataset itself is downloaded at a pinned revision into the cache.
+**Alternatives.** The filing date's year; the EDGAR full-text search on the document's title;
+FinanceBench's own source links.
+**Why.** Filing years are off by one for every December year end; the links point to company
+websites and PDFs for most documents (9 of 72 carry an accession number, and all 9 agree with
+the mapping). Johnson & Johnson's fiscal 2022 ended 2023-01-01 and its fiscal 2021 on
+2022-01-02: the period-end year alone mapped "2022" to the fiscal 2021 10-K.
+
+## 027. Evidence aligned to chunks by character 10-grams, thresholds set first (2026-12-07)
+
+**Decision.** A FinanceBench evidence passage's gold chunks are the EDGAR chunks covering at
+least 60% of its character 10-grams, after both are lower-cased and stripped to letters and
+digits; a passage split across two or three consecutive chunks aligns to the run; other chunks
+within 90% of the best coverage are gold too. Unaligned passages are listed and left out of
+recall. The thresholds were set by reading alignments before any retriever ran.
+**Alternatives.** Token overlap; page numbers; asking a model to judge relevance.
+**Why.** The evidence is text extracted from PDFs, which glues words ("Cashandcashequivalents")
+and splits tables differently from the HTML TieOut indexes: token overlap failed on exactly the
+table passages that matter most. Squashed character n-grams are blind to those differences.
+Alignment that depends on no retriever cannot favor one; a model judge would add cost and its
+own errors.
+
+## 028. Absolutely positioned layouts read as lines (2026-12-07)
+
+**Decision.** Sibling divs positioned absolutely at the same `top` are one printed line, and
+the parser joins them into one block.
+**Why.** General Mills' fiscal 2022 10-K (one of FinanceBench's documents) prints its tables as
+one positioned div per cell. Read one block per div, a figure repeated down a column looked
+like a page artifact and was removed, and statement rows lost their numbers. Such layouts still
+yield no structured tables, so units there come from the text only (STATE, limitations).
+
+## 029. The agent calls the tools in-process; tie_out is not one of its tools (2026-12-07)
+
+**Decision.** The agent gets `search_filings`, `search_filing`, `get_section`,
+`get_xbrl_fact`, `get_frame` and `calculate` as `pydantic-ai` tools that call the same
+functions the MCP server wraps, with the same descriptions and argument types
+(`tieout.tool_args`). Checking figures is the orchestrator's step, after the model answers.
+A request the model can fix comes back as a failed tool result with the hints (`ToolFailed`),
+not as a retry that uses up a budget.
+**Alternatives.** The plan's MCP toolset over the in-process server; giving the model
+`tie_out`.
+**Why.** In-process calls keep exact types and per-tool timing for the traces and skip a
+serialization hop; the MCP server is tested on its own, over stdio as Claude Code runs it.
+With `tie_out` in the model's hands, the no-verifier ablation would still verify whenever the
+model chose to, and the measured effect of verification would shrink for the wrong reason.
+
+## 030. Figures as placeholders, declared apart (2026-12-07)
+
+**Decision.** The model answers by calling `submit_answer` with prose in which every amount,
+percentage, ratio and per-share value is a placeholder (`{f1}`), and a list of figures, each
+with its source: an XBRL concept and period, a filing (and Item), or a calculation whose
+inputs are figures with sources. Digits left in the prose are found by a deterministic
+pattern and reported as undeclared.
+**Alternatives.** Free text, with figures extracted afterwards by a parser or a second model;
+provider-specific structured output.
+**Why.** Extraction from free text either misses figures or invents sources for them; a
+declared figure carries the claim the verifier needs. An output tool works the same on every
+backend, local models included.
+
+## 031. One repair round, then abstain on an unbacked key figure (2026-12-07)
+
+**Decision.** The verifier's report (each unbacked figure with its reason, evidence and hints;
+undeclared digits; a reply in the wrong language) goes back once, in the same conversation.
+After it, TieOut abstains if any figure that answers the question (`key`, or every figure when
+none is marked) is not `verified_xbrl` or `found_in_text`, if a placeholder has no declared
+figure, or if the answer states amounts only as undeclared digits. Other unbacked figures stay
+in the answer, marked unverifiable.
+**Alternatives.** No repair; repeated rounds until clean; abstaining on any unbacked figure.
+**Why.** One round fixes the common slips (a scale word, a rounded input) at a bounded cost;
+more rounds mostly pay for a model arguing with the evidence. Abstaining on side figures would
+throw away right answers for a footnote; presenting an unbacked answer figure is the failure
+TieOut exists to prevent.
+
+## 032. Figures declared in English number format, written in Spanish by code (2026-12-07)
+
+**Decision.** The model declares every figure in English number format, whatever the answer's
+language ("$101,832 million", "15.5%"), and the verifier reads it as English. A Spanish
+answer's figures are rewritten by `agent.localize` ("101.832 millones de dolares", "15,5 %"),
+and a rewrite is kept only if parsing it as Spanish gives back the same value, precision and
+unit.
+**Alternatives.** Asking the model to write Spanish number format (the first version).
+**Why.** In a live run Haiku 5.5 wrote "88.136 mil millones" (1,000 times too large) and, after
+the repair round, "101,832 millones" with English separators; TieOut abstained on figures that
+were right. And "101,832 millones" is ambiguous in Spanish itself: 101.832 million in Spain,
+101,832 million in Mexico. Formatting is deterministic work, so code does it.
+
+## 033. Bounded, priced, traced runs (2026-12-07)
+
+**Decision.** Every run has a request limit (25 model responses, both rounds together), a
+per-request input limit of 100,000 tokens, and for priced models a cost limit per question
+(`TIEOUT_MAX_USD_PER_QUESTION`, default $0.10). Costs are list prices from `genai-prices` (the
+table `pydantic-ai` ships) applied to each response's token counts, cache reads and writes
+included; local and replayed runs cost $0. Anthropic prompt caching is on: a breakpoint after
+the system prompt (tools and instructions, shared by every question) and the automatic one
+that follows the conversation. Each run writes a JSONL trace (one line per model call, tool
+call and check, with tokens, cost and latency) and its messages, which `replay:` re-runs
+without a model.
+**Alternatives.** A hand-kept price table (the plan's `pricing.yaml`); no per-question cap.
+**Why.** A runaway loop must not be able to spend the month's credits; one table maintained
+upstream beats a copy that goes stale. Replayable traces let CI exercise the whole loop on
+recorded answers for free.
+
+
+## 034. Local retrieval models in float16, GPU memory released per filing (2026-12-07)
+
+**Decision.** On a GPU (CUDA or Apple MPS) the embedding model and the reranker are loaded in
+float16, and the allocator's cache is emptied after each filing is embedded and after each
+query is reranked; on CPU they stay float32. The reranker reads at most 2,048 tokens per pair
+(chunks are at most ~4,000 characters).
+**Alternatives.** float32 everywhere; bfloat16; a cap on the MPS allocator
+(`PYTORCH_MPS_HIGH_WATERMARK_RATIO`).
+**Why.** The first full recall run, float32 with nothing released, grew to 21 GB on a 24 GB
+machine, filled the swap and embedded 3 of 72 filings in about half an hour before it was
+stopped. Measured on 296 chunks of one FinanceBench 10-K (M5 Pro): float16 23.6 chunks/s and
+3.4 GB held by the MPS driver, float32 10.4 chunks/s and 5.0 GB; the two sets of vectors agree
+at cosine >= 0.9998 and give the same top-10 neighbours for 20 sample queries. The reranker in
+float16 scored a matching passage 0.9987 and two unrelated ones below 0.0003. A watermark cap
+turns swapping into an out-of-memory error without making the run fit.
+
+## 035. `search_filing` reranks by default; `dense` is the fast option (2026-12-07)
+
+**Decision.** `TIEOUT_RETRIEVAL_MODE` defaults to `rerank`: BM25 and dense rankings fused by
+reciprocal rank, and the top 30 re-scored by Qwen3-Reranker-0.6B. `dense` is the documented
+choice when latency matters more; without the retrieval extra, search falls back to BM25.
+**Alternatives.** `hybrid` (the plan's default before measuring), `dense`, a deeper rerank
+pool, reranking the dense ranking instead of the fused one.
+**Why.** Evidence recall on the 164 FinanceBench 10-K and 10-Q evidence passages
+([report](evidence/retrieval-recall.md)): recall@5 / @10 is 61.6% / 75.0% for `rerank`, 50.0% /
+64.6% for `dense`, 43.9% / 54.3% for `hybrid` and 22.6% / 26.8% for `bm25`. Fusion did worse
+than dense alone because BM25 is weak on these questions: they use an analyst's words
+("revenue", "statement of income", "quick ratio") where filings print "total net sales" and
+"statements of operations", and carry long answer-format instructions. The reranker places 96%
+of the passages its pool holds in the top 10 (of its 41 misses at 10, 36 are outside the fused
+top 30), so the pool, not the reranker, is the limit; dense and fused pools of 30 hold about
+the same share (79.3% and 78.0%), so the pool source was left as is. The cost is time, not
+money: 6.8 s per query on an M5 Pro against 59 ms for `dense`, plus embedding a filing once
+(31,844 chunks of 72 filings in 2,152 s, 30 s per filing on average). A model call in the agent
+loop takes seconds too, and a passage found in the first search saves calls that cost tokens;
+Phase 4 measures the end-to-end effect.
+
+## 036. A derivation's inputs are a named list (2026-12-07)
+
+**Decision.** `Derivation.inputs` is a list of figures, each with a `name` (its variable in the
+expression), instead of a mapping from names to figures. A mapping is still accepted and
+converted on validation, so earlier `tie_out` callers keep working.
+**Alternatives.** Keep the mapping; let each backend repair the shape.
+**Why.** The first `tieout ask` run on `qwen3.5:9b` (Ollama) found both revenue figures and
+computed the growth with `calculate`, then sent the inputs as a list three times against a
+schema that asked for an object with free-form keys, and the run stopped at the output retry
+limit. Objects with arbitrary keys (`additionalProperties`) are the JSON Schema shape models
+and providers handle worst, and OpenAI's strict mode cannot express them at all; a list of
+objects with fixed fields works everywhere. On the next run the model wrote the list
+correctly. Claude Haiku 5.5 gave the same answer as before the change.

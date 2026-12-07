@@ -11,16 +11,21 @@ Current state: `docs/STATE.md`. Why things are the way they are: `docs/DECISIONS
 
 ```bash
 uv sync                                  # install (dev group included)
+uv sync --extra agent --extra retrieval  # + pydantic-ai; + torch and sentence-transformers
 uv run pytest                            # offline tests; live SEC tests are deselected
 uv run pytest -m live                    # real SEC calls; needs SEC_USER_AGENT in .env
 uv run ruff check && uv run ruff format --check
 uv run mypy                              # strict; checks src, tests and scripts
 uv run pre-commit run --all-files        # every hook, gitleaks included
-uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section
+uv run tieout ask "What was Apple's revenue growth in fiscal 2025?"   # the agent (Haiku 5.5)
+uv run tieout ask "..." --model ollama:qwen3.5:9b --no-verify --no-calc  # backends, ablations
+uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section | search
 uv run tieout-mcp                        # the MCP server on stdio (what .mcp.json starts)
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
 uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adversarial.md
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
+uv run python scripts/build_financebench_map.py  # rewrite evals/data/financebench_filings.csv
+uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/retrieval-recall.md
 ```
 
 ## Layout
@@ -32,9 +37,17 @@ uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item bo
 - `src/tieout/calc/`: `calculate`, exact `Decimal` arithmetic over an `ast` whitelist.
 - `src/tieout/verify/`: `parse_quantity` (figures as written, EN/ES, with their precision) and
   `tie_out` (`TieOutChecker`: verified_xbrl / found_in_text / unverifiable, reason, evidence).
-- `src/tieout/mcp_server/`: `tieout-mcp`, the six tools on the MCP SDK (`build_server`).
-- `src/tieout/evals/`: evaluation sets; `adversarial.py` is the tie-out regression set.
-- `src/tieout/cli.py`: Typer CLI over the same functions the MCP tools expose.
+- `src/tieout/retrieval/`: section-aware chunks, BM25, dense embeddings, RRF, reranking;
+  `FilingSearcher` is `search_filing` (one index per filing, numpy on disk).
+- `src/tieout/tool_args.py`: tool descriptions and argument types shared by MCP and the agent.
+- `src/tieout/mcp_server/`: `tieout-mcp`, the seven tools on the MCP SDK (`build_server`).
+- `src/tieout/agent/`: `Orchestrator` (draft, tie-out, one repair, abstain), backends
+  (`anthropic:`, `ollama:`, `replay:`), the `submit_answer` schema, verifier, Spanish
+  rendering of figures (`localize`), JSONL traces. Needs the agent extra.
+- `src/tieout/evals/`: `adversarial.py` (tie-out regression set), `financebench.py` (loader
+  and EDGAR mapping), `retrieval.py` (evidence alignment and recall@k).
+- `evals/data/`: our own committed eval data (the FinanceBench-to-EDGAR map).
+- `src/tieout/cli.py`: Typer CLI: `ask`, and the same functions the MCP tools expose.
 - `tests/unit/`: fast tests against fakes and synthetic documents.
 - `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
   layout, read offline). Only recorded scenarios exist: a new one needs a fixture rebuild.
@@ -51,8 +64,13 @@ uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item bo
 - **SEC fair access.** Every request goes through `SecClient`: declared User-Agent, at most
   8 requests/second, a 403 is never retried. Never call SEC from tests outside `tests/live/`.
 - **No secrets, no restricted data in git.** `.env` stays local (`.env.example` documents it).
-  FinanceBench (CC BY-NC) is downloaded at runtime into the cache, never committed. SEC data is
-  public domain and may be committed as fixtures.
+  FinanceBench (CC BY-NC) is downloaded at runtime into the cache, never committed; reports
+  quote aggregate numbers and question ids only, never its text. SEC data is public domain and
+  may be committed as fixtures.
+- **Model spend.** Claude runs on Diego's Max-plan API credits through the `ant auth login`
+  profile; never ask for or store a key. Haiku 5.5 is the default; any Sonnet or Opus run, and
+  any run over a full eval split, needs Diego's OK with an estimated cost first. Tests never
+  call a model: they use scripted `FunctionModel`s and `replay:`.
 - **English** for everything in the repo: code, comments, docs, commits, PRs.
 - **Attribution: only Diego.** No `Co-Authored-By` trailers for Claude, no "Generated with
   Claude Code" lines in commits or PR bodies.
