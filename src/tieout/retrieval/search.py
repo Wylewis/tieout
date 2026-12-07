@@ -75,7 +75,7 @@ class FilingSearcher:
         self,
         reader: SectionReader,
         *,
-        mode: RetrievalMode = "hybrid",
+        mode: RetrievalMode = "rerank",
         embedder: str = "qwen3-0.6b",
         cache_dir: Path | None = None,
         encoder_override: Encoder | None = None,

@@ -49,9 +49,12 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("TIEOUT_SEC_MAX_RPS", "sec_max_rps"),
     )
     retrieval_mode: Literal["bm25", "dense", "hybrid", "rerank"] = Field(
-        default="hybrid",
+        default="rerank",
         validation_alias=AliasChoices("TIEOUT_RETRIEVAL_MODE", "retrieval_mode"),
-        description="search_filing ranking. Without the retrieval extra it falls back to bm25.",
+        description=(
+            "search_filing ranking (DECISIONS 035). Without the retrieval extra it falls back "
+            "to bm25; dense is the fast option."
+        ),
     )
     embedder: str = Field(
         default="qwen3-0.6b",
