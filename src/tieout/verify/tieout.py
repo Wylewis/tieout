@@ -845,6 +845,36 @@ def _evidence_value(result: TieOutResult) -> Decimal:
     return first.value
 
 
+def _rescale_and_sign_hints(q: Quantity, recomputed: Decimal) -> list[str]:
+    """The two slips that keep a right amount from tying out to its own derivation: the
+    expression rescales full amounts ("/ 1000000" to write millions), or the figure states a
+    decrease as a magnitude while the expression subtracts the earlier value from the later."""
+    if q.unit not in ("USD", "number") or recomputed == 0:
+        return []
+    matches = [
+        (sign, k)
+        for sign in (1, -1)
+        for k in (0, 3, 6, 9)
+        if (sign, k) != (1, 0) and q.agrees_with(sign * recomputed.scaleb(k))
+    ]
+    if not matches:
+        return []
+    sign, k = matches[0]
+    hints = []
+    if k:
+        hints.append(
+            "The expression rescales the amount: inputs are read as full amounts (dollars), and "
+            f"the figure is the result times 1{'0' * k}. Drop the division; the figure's text "
+            "('$14,154 million') carries its scale."
+        )
+    if sign < 0:
+        hints.append(
+            "The expression gives the opposite sign. A decrease stated as a positive amount is "
+            "the earlier value minus the later one (a - b); or write the figure negative."
+        )
+    return hints
+
+
 def _calc_hints(
     q: Quantity, recomputed: Decimal, expression: str, inputs: dict[str, TieOutResult]
 ) -> list[str]:
@@ -853,6 +883,7 @@ def _calc_hints(
         hints.append(
             "The expression gives a ratio and the figure is a percentage: multiply by 100."
         )
+    hints += _rescale_and_sign_hints(q, recomputed)
     stated = {name: r.value for name, r in inputs.items() if r.value is not None}
     if len(stated) == len(inputs):
         try:

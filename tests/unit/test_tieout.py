@@ -232,6 +232,42 @@ async def test_ratio_against_a_percentage_gets_a_hint(checker: TieOutChecker) ->
     assert (await checker.check(_growth("0.0202", "b / a - 1"))).reason == "match"
 
 
+CHANGE = {
+    "a": Figure(text="$383,285 million", **REV23),
+    "b": Figure(text="$391,035 million", **REV24),
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "expression", "rescale", "sign"),
+    [
+        ("$7,750 million", "(b - a) / 1000000", True, False),  # rescaled: 7,750 dollars
+        ("$7,750 million", "a - b", False, True),  # an increase computed as a decrease
+        ("$7,750 million", "(a - b) / 1000000", True, True),
+        ("$7,751 million", "b - a", False, False),  # just wrong: no hint
+    ],
+)
+async def test_rescaled_or_reversed_derivations_get_hints(
+    checker: TieOutChecker, text: str, expression: str, rescale: bool, sign: bool
+) -> None:
+    """Six right answers in the baseline divided full amounts by a million inside their
+    derivation; two stated a decrease as a magnitude against `later - earlier`."""
+    result = await checker.check(_growth(text, expression, dict(CHANGE)))
+    assert (result.status, result.reason) == ("unverifiable", "calc_mismatch")
+    assert any("rescales" in h for h in result.hints) == rescale
+    assert any("opposite sign" in h for h in result.hints) == sign
+
+
+@pytest.mark.parametrize(
+    ("text", "expression"), [("$7,750 million", "b - a"), ("-$7,750 million", "a - b")]
+)
+async def test_a_change_ties_out_when_its_sign_follows_the_expression(
+    checker: TieOutChecker, text: str, expression: str
+) -> None:
+    result = await checker.check(_growth(text, expression, dict(CHANGE)))
+    assert result.reason == "match"
+
+
 async def test_derived_figure_takes_the_weakest_input(checker: TieOutChecker) -> None:
     claim = _growth(
         "$7,750 million",
