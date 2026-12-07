@@ -17,7 +17,9 @@ uv run ruff check && uv run ruff format --check
 uv run mypy                              # strict; checks src, tests and scripts
 uv run pre-commit run --all-files        # every hook, gitleaks included
 uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section
+uv run tieout-mcp                        # the MCP server on stdio (what .mcp.json starts)
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
+uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adversarial.md
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
 ```
 
@@ -27,12 +29,18 @@ uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item bo
   mode), typed models of SEC JSON, `EdgarApi`.
 - `src/tieout/xbrl/`: fiscal periods and calendar, concept aliases, `get_xbrl_fact`, `get_frame`.
 - `src/tieout/filings/`: `search_filings`, the HTML / inline XBRL parser, `get_section`.
-- `src/tieout/cli.py`: Typer CLI over the same functions the MCP tools will expose.
+- `src/tieout/calc/`: `calculate`, exact `Decimal` arithmetic over an `ast` whitelist.
+- `src/tieout/verify/`: `parse_quantity` (figures as written, EN/ES, with their precision) and
+  `tie_out` (`TieOutChecker`: verified_xbrl / found_in_text / unverifiable, reason, evidence).
+- `src/tieout/mcp_server/`: `tieout-mcp`, the six tools on the MCP SDK (`build_server`).
+- `src/tieout/evals/`: evaluation sets; `adversarial.py` is the tie-out regression set.
+- `src/tieout/cli.py`: Typer CLI over the same functions the MCP tools expose.
 - `tests/unit/`: fast tests against fakes and synthetic documents.
 - `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
   layout, read offline). Only recorded scenarios exist: a new one needs a fixture rebuild.
 - `tests/live/`: a few real SEC calls, deselected by default.
-- `scripts/`: dev-time tools (fixture builder, edgartools cross-check).
+- `scripts/`: dev-time tools (fixture builder, edgartools cross-check, adversarial report).
+- `.mcp.json`: registers `tieout-mcp` for Claude Code in this project.
 - `docs/evidence/`: generated reports that back claims in `docs/STATE.md`.
 
 ## Rules
@@ -56,5 +64,9 @@ uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item bo
 - **Unicode in source.** Write non-ASCII characters as `\N{NAME}` escapes (`\N{EM DASH}`), so
   ruff's ambiguous-character checks stay quiet and diffs stay readable.
 - **Fixtures are recorded, never hand-edited.** Change `scripts/build_fixtures.py` and rebuild.
+- **Tie-out rules are fixed.** A figure agrees within half a unit of its last digit shown,
+  never a percentage tolerance; an XBRL disagreement is final (DECISIONS 020-021). Every change
+  to `verify/`, `xbrl/` or the parser keeps `tests/integration/test_tieout_adversarial.py`
+  green: no altered figure may come back `verified_xbrl`.
 - **Tool outputs stay small.** Results returned to a model are capped (sections are paginated
   at ~6k tokens) and carry provenance: URLs, accession numbers, exact periods.

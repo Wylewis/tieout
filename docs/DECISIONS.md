@@ -57,6 +57,7 @@ later 10-Ks. Facts are then selected by exact dates.
 FY2022 revenue appears with `fy=2024` in the FY2024 10-K's comparatives. Selecting by `fy`
 returns the wrong year. Fiscal quarters work the same way; Q4 has no 10-Q, so it is reported
 as missing with the hint to compute FY minus the nine-month value.
+*Revised by 023:* the labels themselves now come from dates too.
 
 ## 007. Concept aliases in priority order (2026-12-05)
 
@@ -170,3 +171,99 @@ extraction of the same facts. The precision rule is the one tie-outs will use: a
 "$10.7 billion" with `decimals="-8"` agrees with 10,727,000,000 and nothing looser is
 accepted. The edgartools comparison is a reference, not ground truth: where they differ, the
 report lists the Items so each difference can be judged.
+
+## 019. Own calculator: an `ast` whitelist over `Decimal` (2026-12-07)
+
+**Decision.** `calculate` parses the expression with `ast` in eval mode and evaluates only
+numbers, named variables, `+ - * / **`, unary minus and eight named functions, in `Decimal`
+with 34 significant digits. Literals are read from the source text. Length, node count, depth,
+exponent and magnitude are capped. Every operation is returned as a step.
+**Alternatives.** `eval` with restricted globals; `simpleeval`; `sympy` or `numexpr`.
+**Why.** `eval` cannot be made safe. `simpleeval` computes in floats and has had sandbox
+escapes. `sympy` and `numexpr` are large dependencies for four operators and bring floats or
+symbolic semantics we don't want. About 160 statements can be read and tested completely: attack
+strings in the tests, and a property test against exact fractions with a rounding bound
+propagated per operation (a bound relative to the result fails on cancellation).
+
+## 020. Rounding-consistent matching, no percentage tolerance (2026-12-07)
+
+**Decision.** A stated figure agrees with a reported value when they differ by at most half a
+unit of the figure's last digit shown ("$391.0 billion": within $50 million; "$391 billion":
+within $500 million). The boundary is inclusive. Text evidence must be printed at least as
+precisely as the claim.
+**Alternatives.** A fixed relative tolerance (0.5%, 1%).
+**Why.** The figure's own precision is the only tolerance its writer asserted. A 1% tolerance
+would verify "$394.9 billion" for revenue of $391.0 billion, exactly the kind of error the
+verifier exists to catch. The adversarial set measures what this rule lets through: no altered
+figure verifies.
+
+## 021. An XBRL disagreement is final (2026-12-07)
+
+**Decision.** Status precedence is `verified_xbrl` > `found_in_text` > `unverifiable`. When a
+claim names a concept and period and XBRL has a value that disagrees, the verdict is
+`unverifiable` with the reason (contradicted, scale, sign, period, unit), whatever the filing
+text says. Text is checked only when XBRL has no value for the claim. Derived figures are
+recomputed from the reported inputs, not the rounded ones stated, and take the weakest status
+of their inputs.
+**Alternatives.** Accept the text whenever the figure is printed in the cited filing.
+**Why.** Filings print many years side by side, so a wrong-year figure is almost always printed
+somewhere in the 10-K it cites. Letting text override XBRL would launder exactly those errors
+into `found_in_text` (the adversarial set checks that it never happens). Recomputing from
+reported values keeps a rounded input from hiding a wrong calculation.
+
+## 022. Table units from context; unknown-scale money backs nothing large (2026-12-07)
+
+**Decision.** A table's scale comes from its caption, its header rows, or the end of the text up
+to four blocks before it ("... as follows (in millions):"), or it is inherited from the table
+right before it. A unit-less paragraph longer than a heading ends a run of tables. Rows about
+per-share amounts and percentages are read unscaled. A table that still has no units but prints
+dollar amounts of 1,000 or more backs no figure of 1,000 or more.
+**Alternatives.** Captions only; or read every unscaled table as printed.
+**Why.** Notes state units once above several tables, so captions alone left 21 of 53 tables
+in Apple's 10-K unscaled, and "$5,287" (million) would have backed a claim of $5,287. The
+remaining unknowns are rare (1 of 288 tables in five filings) but are the same risk, so for
+money the verifier gives up recall rather than accept a figure with the scale dropped.
+
+## 023. Fiscal periods named by dates, anchored on the latest 10-K (2026-12-07)
+
+**Decision.** Fiscal years are counted in whole years back from the end date of the latest
+10-K, whose own `fy` names them. A quarter is placed by how many quarters before its fiscal year
+end it ends, counted from the 10-K that reports that year when there is one. A period that ends
+after its filing date (an outlook) is ignored. Before a company's first 10-K, the latest 10-Q's
+projected year end is the anchor.
+**Alternatives.** Trust each filing's `fy`/`fp` (decision 006 as first written); normalize by
+the calendar year of the period end.
+**Why.** Filings' own labels drift: Walmart's filings before 2015 say `fy=2013` for the year
+Walmart calls fiscal 2014, NVIDIA's did the same in 2011-2014, NVIDIA's 10-Q for the quarter
+that ended 2010-05-02 says Q2 (it is Q1), and Target's 10-Q for Q3 2022 says `fy=2023`. With
+those labels, "Walmart FY2013" returned fiscal 2014's revenue. The calendar year of the end
+date is no fix either: Johnson & Johnson's fiscal 2022 ended on 2023-01-01. Counting from the
+latest 10-K uses the naming a user asks in, and day counts absorb 52/53-week calendars.
+
+## 024. The MCP server on the official SDK; misses are answers (2026-12-07)
+
+**Decision.** `tieout-mcp` is built on the official MCP Python SDK (`mcp` 2.3, `MCPServer`,
+stdio), with one SEC client per server created in the lifespan. Every tool returns a Pydantic
+model and describes every parameter. "SEC has no such value" is a normal result with hints
+(`found=false`, or `unverifiable`); a request the caller must fix (unknown ticker or Item,
+malformed period or expression) is a tool error whose text ends with the hints.
+**Alternatives.** Standalone FastMCP 4.x; returning every miss as an error.
+**Why.** The official SDK covers a plain tool server and is the reference implementation
+clients are tested against; FastMCP's extras (proxies, composition) aren't needed here. One
+client per server means one rate limiter and one cache for every call. Separating "no value"
+from "bad request" matters to a model: the first is something to report or abstain on, the
+second something to retry.
+
+## 025. An adversarial set as a regression test (2026-12-07)
+
+**Decision.** `tieout.evals.adversarial` builds true and altered figures from values the
+companies reported (+/-1%, one tick, x1,000, sign, wrong year, another company, Spanish
+"billones", and the same with a cited 10-K instead of a concept). An integration test asserts
+the run on the recorded fixtures: every true figure verifies, no altered one does, and each
+error gets its own reason. `scripts/adversarial_report.py` writes the numbers to
+`docs/evidence/`.
+**Why.** The claim "verified" is only worth its false-verification rate, so that rate is
+measured on every test run rather than once. Alterations that still agree with a reported value
+at the precision shown are dropped, so the set never asks the verifier to reject a figure that
+is right. The text cases are built from values the cited 10-K reports in its own XBRL, so a
+"true" text case is one the filing really prints.
