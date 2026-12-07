@@ -203,6 +203,7 @@ class Comparison(BaseModel):
     second: str
     items: int  # items both runs graded
     accuracy: Metric | None  # second minus first
+    false_abstention: Metric | None
     answers_fabricating: Metric | None
     by_lang: dict[str, Metric]
 
@@ -233,11 +234,13 @@ def compare(
         for lang in langs
     }
     oracle = [i for i in shared if first[i].grade.fabricated is not None]
+    answerable = [i for i in shared if first[i].answerable]
     return Comparison(
         first=names[0],
         second=names[1],
         items=len(shared),
         accuracy=paired(shared, lambda r: float(r.grade.correct)),
+        false_abstention=paired(answerable, lambda r: float(r.grade.outcome == "false_abstention")),
         answers_fabricating=paired(oracle, fabricating),
         by_lang={k: v for k, v in by_lang.items() if v is not None},
     )
@@ -308,6 +311,7 @@ def comparison_markdown(c: Comparison) -> str:
         "| difference | value |",
         "|---|---|",
         f"| accuracy | {cell(c.accuracy)} |",
+        f"| false abstention | {cell(c.false_abstention)} |",
         f"| answers with a fabricated figure | {cell(c.answers_fabricating)} |",
     ]
     lines += [f"| accuracy, {k} | {cell(m)} |" for k, m in c.by_lang.items()]
