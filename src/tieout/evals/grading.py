@@ -9,9 +9,11 @@ counts as negative. `close` records the looser test of 1%.
 
 A figure is *fabricated* when it matches, at the precision it is written, no value the
 question's companies ever reported in XBRL (any concept, period or unit), nor the gold answer,
-its inputs, or a difference, ratio or percentage change between those inputs. The test is
-lenient (any reported value grounds a figure), so the rate is a lower bound. It uses no part of
-TieOut's verifier.
+its inputs, or a difference, ratio or percentage change between two of those inputs or between
+two amounts the answer states (or cites as inputs) that are themselves reported values. A
+growth rate computed right from the wrong year's values is wrong, but not fabricated. The test
+is lenient (any reported value grounds a figure), so the rate is a lower bound. It uses no part
+of TieOut's verifier or calculator.
 
 FinanceBench answers are free text. Those whose reference answer is a single number are graded
 by code, within 1% (or half a unit of the reference's last digit); the rest by a model judge.
@@ -80,6 +82,16 @@ def _parse(text: str, lang: Lang) -> Quantity | None:
         return parse_quantity(text, lang)
     except QuantityError:
         return None
+
+
+def cited_inputs(answer: Answer) -> list[Quantity]:
+    """The inputs the answer's computed figures declare, read as quantities."""
+    draft = answer.draft
+    if draft is None or draft.abstain:
+        return []
+    used, _ = used_figures(draft)
+    texts = [i.text for f in used if f.derivation is not None for i in f.derivation.inputs]
+    return [q for t in texts if (q := _parse(t, "en")) is not None]
 
 
 def answer_figures(answer: Answer) -> list[AnswerFigure]:
@@ -169,8 +181,11 @@ def grade_xbrl(
     statuses: Sequence[Status | None] | None = None,
 ) -> Grade:
     figures = answer_figures(answer)
+    stated = [f.quantity for f in figures if f.quantity is not None] + cited_inputs(answer)
+    from_answer = pairwise([q for q in stated if oracle.grounded(q, item)])
     fabricated = sum(
-        f.quantity is not None and not oracle.grounded(f.quantity, item) for f in figures
+        f.quantity is not None and not oracle.grounded(f.quantity, item, from_answer)
+        for f in figures
     )
     early = grade_abstention(item.answerable, answer)
     if early is not None:
@@ -200,23 +215,45 @@ def _within(sorted_abs: Sequence[Decimal], q: Quantity) -> bool:
     return lo < len(sorted_abs) and sorted_abs[lo] <= abs(q.value) + q.half_unit
 
 
-def derived_values(gold: Gold) -> dict[str, list[Decimal]]:
-    """Gold, inputs, and differences, ratios and percentage changes between the inputs."""
-    out: dict[str, list[Decimal]] = {"USD": [], "USD/shares": [], "percent": [], "number": []}
-    out[gold.unit].append(gold.value)
-    values = [i.value for i in gold.inputs]
-    for inp in gold.inputs:
-        out["USD/shares" if inp.metric == "eps_diluted" else "USD"].append(inp.value)
+Pools = dict[str, list[Decimal]]
+
+
+def pairwise(quantities: Sequence[Quantity]) -> Pools:
+    """Differences, ratios and percentage changes between amounts of the same unit."""
+    out: Pools = {"USD": [], "USD/shares": [], "percent": [], "number": []}
+    by_unit: dict[str, list[Decimal]] = {}
+    for q in quantities:
+        if q.unit in {"USD", "USD/shares"}:
+            by_unit.setdefault(q.unit, []).append(q.value)
     with localcontext() as ctx:
         ctx.prec = 30
-        for i, a in enumerate(values):
-            for j, b in enumerate(values):
-                if i == j:
-                    continue
-                out["USD"].append(b - a)
-                if a != 0:
-                    out["number"].append(b / a)
-                    out["percent"] += [(b - a) / abs(a) * 100, b / a * 100]
+        for unit, values in by_unit.items():
+            for i, a in enumerate(values):
+                for j, b in enumerate(values):
+                    if i == j:
+                        continue
+                    out[unit].append(b - a)
+                    if a != 0:
+                        out["number"].append(b / a)
+                        out["percent"] += [(b - a) / abs(a) * 100, b / a * 100]
+    return out
+
+
+def derived_values(gold: Gold) -> Pools:
+    """Gold, inputs, and differences, ratios and percentage changes between the inputs."""
+    inputs = [
+        Quantity(
+            text=str(i.value),
+            value=i.value,
+            unit="USD/shares" if i.metric == "eps_diluted" else "USD",
+            half_unit=Decimal(0),
+        )
+        for i in gold.inputs
+    ]
+    out = pairwise(inputs)
+    out[gold.unit].append(gold.value)
+    for q in inputs:
+        out[q.unit].append(q.value)
     return out
 
 
@@ -244,17 +281,21 @@ class Oracle:
             by_unit["percent"] = {v * 100 for v in pure}
             self._values[ticker] = {u: sorted(vs) for u, vs in by_unit.items()}
 
-    def grounded(self, q: Quantity, item: XbrlItem) -> bool:
+    def grounded(self, q: Quantity, item: XbrlItem, derived: Pools | None = None) -> bool:
+        """Reported by the item's companies, or derived from the gold's inputs or `derived`."""
         units = _POOLS.get(q.unit, (q.unit,))
         for ticker in item.tickers:
             reported = self._values.get(ticker, {})
             if any(_within(reported.get(u, []), q) for u in units):
                 return True
-        if item.gold is None:
-            return False
-        derived = derived_values(item.gold)
-        pools = [sorted(abs(v) for v in derived.get(u, [])) for u in (*units, q.unit)]
-        return any(_within(p, q) for p in pools)
+        pools: list[Pools] = [derived or {}]
+        if item.gold is not None:
+            pools.append(derived_values(item.gold))
+        return any(
+            _within(sorted(abs(v) for v in pool.get(u, [])), q)
+            for pool in pools
+            for u in (*units, q.unit)
+        )
 
 
 # --------------------------------------------------------------------------------------------

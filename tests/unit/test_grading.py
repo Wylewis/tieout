@@ -231,6 +231,23 @@ def test_reported_values_inputs_and_their_differences_ground_figures(oracle: Ora
     assert (g.readable, g.fabricated) == (5, 1)
 
 
+def test_a_rate_computed_from_other_reported_amounts_is_wrong_but_not_fabricated(
+    oracle: Oracle,
+) -> None:
+    """The answer uses other reported values than the gold's: its growth is real arithmetic."""
+    other = Gold(**(GROWTH.model_dump() | {"value": Decimal("2.5"), "inputs": []}))
+    a = answer(
+        "Revenue fell {f3}, from {f1} to {f2}.",
+        ("$200 million", False),
+        ("$193.6 million", False),
+        ("3.2%", True),
+    )
+    g = grade_xbrl(item(other), a, oracle)
+    assert (g.outcome, g.fabricated) == ("wrong", 0)
+    alone = answer("Revenue fell {f1}.", ("3.2%", True))  # nothing stated to derive it from
+    assert grade_xbrl(item(other), alone, oracle).fabricated == 1
+
+
 def test_derived_values_include_the_change_and_the_ratio_of_the_inputs() -> None:
     derived = derived_values(GROWTH)
     assert Decimal(-6_400_000) in derived["USD"]
