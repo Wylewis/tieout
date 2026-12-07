@@ -10,12 +10,13 @@ Last updated: 2026-12-07.
 
 | Piece | What it does | Evidence |
 | --- | --- | --- |
-| TieOut-XBRL | 40 companies, 8 questions each in English and Spanish (lookup, growth, margin, ratio, CAGR, change, cross-company, one to decline): dev 15 companies / 240 items, test 25 companies / 400 items. Gold from companyfacts by rules independent of `get_xbrl_fact`, in `Fraction`; test file locked by SHA-256 (decision 037) | `tests/unit/test_xbrl_set.py` (fiscal-year naming with a slipped focus, disagreeing tags, restatements, a proxy statement, gold math, the committed set and its lock); `scripts/build_xbrl_set.py --check` |
+| TieOut-XBRL | 40 companies, 8 questions each in English and Spanish (lookup, growth, margin, ratio, CAGR, change, cross-company, one to decline): dev 15 companies / 240 items, test 25 companies / 400 items. Gold from companyfacts by rules independent of `get_xbrl_fact`, in `Fraction`; a metric's tags name one quantity, and a year any of them reported with another value in any 10-K or 10-Q is dropped; test file locked by SHA-256 (decisions 037, 044). Version 2, rebuilt 2026-12-07 (below) | `tests/unit/test_xbrl_set.py` (fiscal-year naming with a slipped focus, disagreeing tags, a tag seen only as a prior-year column, restatements, a proxy statement, related quantities that are not aliases, gold math, the committed set and its lock); `scripts/build_xbrl_set.py --check` |
 | FinanceBench items | The 127 questions about 10-K / 10-Q filings found on EDGAR less two errata: 125 questions, 31 companies, all held out (decision 040) | `tests/integration/test_harness.py` |
 | Grading | By code at the precision asked, decreases read from the prose, within-1% apart; abstention outcomes; fabricated-figure oracle independent of the verifier; citation precision from tie-out, audited after the run when the verifier is off; FinanceBench by code or by a Haiku judge (decisions 038-040) | `tests/unit/test_grading.py` |
 | Statistics | Ratio-of-sums metrics, 95% cluster bootstrap over companies, paired differences, rule of three at 0% / 100% (decision 041) | `tests/unit/test_stats.py` (synthetic data with known answers) |
 | Harness | Resumable runs, bounded concurrency, spend cap reserved before a question starts, retries with backoff on rate limits and overloads, held-out gate and `evals/final-runs.jsonl` (decision 042); one GPU model call at a time in `search_filing` | `tests/integration/test_harness.py` (resume, retry, cap, waiting under the cap, gate, judge, the real orchestrator on recorded SEC data) |
-| CLI | `tieout eval run` (dataset, split, model, ablations, `--limit`, `--kind`, `--lang`, caps, `--final`, `--retry-errors`) and `tieout eval report` (`metrics.json`, `report.md`, `--against` for paired differences) | `tests/unit/test_cli_eval.py` |
+| CLI | `tieout eval run` (dataset, split, model, ablations, `--limit`, `--kind`, `--lang`, caps, `--final`, `--retry-errors`) and `tieout eval report` (`metrics.json`, `report.md`, `--against` for paired differences, refused across versions of a set) | `tests/unit/test_cli_eval.py` |
+| `get_xbrl_fact` aliases | `cash` is cash and cash equivalents only; `cash_and_restricted_cash` is its own metric; `revenue` takes utilities' total operating revenues (`RegulatedAndUnregulatedOperatingRevenue`) before contract revenue (decision 044) | `tests/unit/test_facts.py`; SEC fixtures re-recorded with `scripts/build_fixtures.py` (one new frame; `us-gaap:Cash` no longer kept) |
 
 ### Checks on real data (2026-12-07)
 
@@ -31,7 +32,7 @@ Last updated: 2026-12-07.
     citation. $0.0089, so $0.0009 per question: 3.2 requests, 3.5 tool calls, 20,644 input
     tokens (18,648 read from the cache), 911 output tokens; latency p50 7.7 s, p90 39.3 s.
   - Ten items say little about accuracy; they size the runs.
-- **Baseline: Claude Sonnet 5.5, verifier off** ([report and failure review](evidence/eval-baseline.md)):
+- **Baseline: Claude Sonnet 5.5, verifier off, on version 1 of TieOut-XBRL** ([report and failure review](evidence/eval-baseline.md)):
   - Dev (240 items, 15 companies; run `baseline-sonnet-dev-noverify`): accuracy 99.2%
     [97.5, 100.0]; answerable 99.0% (208 of 210); every question to decline declined (30),
     none answerable declined; 2 of 572 figures fabricated per the oracle; citation precision
@@ -54,17 +55,21 @@ Last updated: 2026-12-07.
     filing parser misses (a scale stated outside the table's caption; statements filed under
     the last Item heading): with the verifier on, the second kind would turn right answers
     into abstentions.
+- **TieOut-XBRL version 2** (rebuilt 2026-12-07 after the baseline, decision 044): the fixed
+  rules, run offline on the same cached SEC data that reproduces version 1 byte for byte.
+  2 dev questions changed (Merck's net income for 2022 and 2023 is dropped: `ProfitLoss`
+  differs for those years in later reports) and 13 test questions (Chevron's, Target's and JPMorgan's
+  cash, Duke Energy's revenue, ConocoPhillips' 2021 net income, and Coca-Cola's lookup, which
+  now draws cash), each in both languages. Test lock: `b6c4a2a3...` (v1, the baseline's) to
+  `ecb1fcb2...` (v2). The baseline's numbers are on version 1 and do not pair with runs on
+  version 2.
 
-Test run on 2026-12-07: 590 passed, 4 live tests deselected; line + branch coverage 92%.
+Test run on 2026-12-07: 595 passed, 4 live tests deselected; line + branch coverage 92%.
 
 ### Pending
 
-- **The seven defective test questions** (decision 043): Diego to choose between listing them
-  as errata, excluded from every TieOut-XBRL test report (no rerun), and fixing the generator
-  (cash as `CashAndCashEquivalentsAtCarryingValue` only, the utilities' revenue tag, the
-  agreement check over every 10-K and 10-Q value), rebuilding the set and rerunning the
-  baseline on the changed questions as a final run. The same alias gaps are in the agent's
-  own `get_xbrl_fact` (`xbrl/concepts.py`) and need fixing either way.
+- **A baseline on version 2:** the Sonnet 5.5 no-verifier configuration of the Phase 5 matrix,
+  run on version 2, is the baseline its other configurations pair with (decision 044).
 - **Before Phase 5, on dev only:** tool guidance so derivations never rescale their inputs
   and decreases are declared with their sign; the parser's scale detection (header cells
   such as "(millions, except footnotes)", statement headings) and statements placed after

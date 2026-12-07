@@ -544,10 +544,32 @@ honest if the test set was run once per configuration, which the log makes check
 14 wrong answers trace to seven questions whose gold measures another quantity than the
 question asks (`docs/evidence/eval-baseline.md`); they are listed with the evidence, and the
 statement that the model answered all 400 right against the filings is made next to the
-official number, never in its place. Nothing in the set, the generator or the agent was
-changed after the run; how the set is corrected is Diego's decision (Phase 4 pending).
+official number, never in its place. Nothing was changed before the run was reported; Diego
+then chose to fix the rules and rebuild the set (decision 044), so 96.5% stays the number of
+version 1 of the test split.
 **Alternatives.** Report the number without the defective items; fix the generator, rebuild
 and rerun quietly; drop the run.
 **Why.** A held-out number is credible because nothing was adjusted after seeing it. A
 corrected number computed after the fact is a different, weaker claim, so it is labeled as
 such, and the defects stay visible to anyone checking the set.
+
+## 044. A metric's tags name one quantity; agreement over every periodic report; set rebuilt (2026-12-07)
+
+**Decision.** The alias map of `get_xbrl_fact` and of the generator lists, for each metric,
+only tags of the same quantity: `cash` is `CashAndCashEquivalentsAtCarryingValue` alone, and
+the total with restricted cash is its own metric (`cash_and_restricted_cash`); `us-gaap:Cash`
+(cash alone) is no alias. `revenue` adds `RegulatedAndUnregulatedOperatingRevenue`, the total
+operating revenues of utilities, ahead of contract revenue. The generator now checks what its
+docstring and decision 037 already said: a year is dropped when any tag of the metric reported
+another value for the period in any 10-K or 10-Q, a prior-year column of a later report
+included. TieOut-XBRL was rebuilt from the same cached SEC data (version 2): 2 dev questions
+and 13 test questions changed (each in both languages). `tieout eval report --against`
+refuses runs on different versions of a set, since ids are reused.
+**Alternatives.** List the seven defective questions as errata and keep the set (no rerun,
+comparable with the baseline, but a generator known to be wrong); keep the aliases and pick
+the first tag (the ambiguity stays hidden).
+**Why.** The Sonnet baseline's 14 wrong test answers (decision 043) were all gold that named
+another quantity than the question. A Phase 5 matrix will spend most of its budget on this
+set, so it should be right; the baseline's configuration reruns on version 2 as part of that
+matrix. The same aliases fed the agent's own tool, which returned Chevron's restricted-cash
+total when asked for cash.

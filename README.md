@@ -140,8 +140,10 @@ bug in the set's gold rules before any test run.
 The test number is reported as the locked set gave it, but all 14 wrong answers trace to seven
 questions whose gold measures another quantity than the one asked (Chevron's and Target's
 cash, Duke Energy's revenue); the model's answers match the filings, and so do the six figures
-the oracle flags as fabricated. The set is at ceiling for Sonnet without the verifier, so the
-verifier's effect has to show on weaker models and on FinanceBench (Phase 5).
+the oracle flags as fabricated. The rules were fixed and the set rebuilt afterwards (version
+2: 13 test questions changed); the baseline's configuration reruns on it in Phase 5. The set
+is at ceiling for Sonnet without the verifier, so the verifier's effect has to show on weaker
+models and on FinanceBench (Phase 5).
 
 ## How it is checked
 

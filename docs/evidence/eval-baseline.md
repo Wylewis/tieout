@@ -16,6 +16,10 @@ uv run tieout eval run --dataset tieout-xbrl --split test --final --model anthro
 With the verifier off the agent's draft is the answer; tie-out runs afterwards only to audit
 citations, and its statuses change nothing. Reports are regenerated with `tieout eval report`.
 
+Both runs used version 1 of TieOut-XBRL (test lock `b6c4a2a3...`). The review below found
+seven test questions with wrong gold; the rules were then fixed and the set rebuilt as version
+2 (decision 044), so these numbers do not pair with runs on version 2.
+
 ## Dev split (240 items, 15 companies)
 
 Run id `baseline-sonnet-dev-noverify`, commit `783ca4b`.
@@ -136,7 +140,7 @@ each, the model gave the figure the company reports for the question as worded:
 | `xbrl-duk-margin` | Duke Energy's operating margin, 2025 | 27.2% (same narrow revenue) | 26.8% (total operating revenues) |
 | `xbrl-de-cross` | Deere's revenue over Duke Energy's, 2025 | 1.44 (same narrow revenue) | 1.42 (total operating revenues) |
 
-Three gaps in the generator let these through:
+Three gaps in the generator let these through (all three fixed afterwards, decision 044):
 
 1. **Tags that are not the same quantity were aliases.** The `cash` metric takes
    `CashAndCashEquivalentsAtCarryingValue`, `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`
