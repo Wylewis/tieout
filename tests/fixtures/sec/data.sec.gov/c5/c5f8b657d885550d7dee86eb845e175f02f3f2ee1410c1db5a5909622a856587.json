@@ -1,0 +1,8 @@
+{
+  "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/RegulatedAndUnregulatedOperatingRevenue/USD/CY2024.json",
+  "fetched_at": "2026-12-07T18:41:48.314867Z",
+  "status": 200,
+  "content_type": "application/json",
+  "sha256": "b830f01db223a532d708e7cff4c922eafc916ab613260a75d46b6dfaae0f0623",
+  "size": 254
+}
