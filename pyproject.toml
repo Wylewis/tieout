@@ -18,6 +18,7 @@ classifiers = [
 dependencies = [
     "httpx>=0.29,<1",
     "lxml>=6.2.1",
+    "mcp>=2.3.0,<3",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "typer>=0.29.3",
