@@ -7,9 +7,19 @@ import pytest
 from tieout.evals.stats import cluster_bootstrap, paired_difference
 
 
-def test_a_constant_metric_has_a_zero_width_interval() -> None:
-    e = cluster_bootstrap([1.0] * 12, ["a", "b", "c"] * 4)
-    assert (e.value, e.low, e.high, e.n, e.clusters) == (1.0, 1.0, 1.0, 12, 3)
+def test_all_right_or_all_wrong_gets_the_rule_of_three_over_companies() -> None:
+    clusters = [f"c{i % 10}" for i in range(40)]
+    right = cluster_bootstrap([1.0] * 40, clusters)
+    assert (right.value, right.low, right.high, right.n, right.clusters) == (1.0, 0.7, 1.0, 40, 10)
+    none = cluster_bootstrap([0.0] * 40, clusters, [2.0] * 40)
+    assert (none.value, none.low, none.high, none.n) == (0.0, 0.0, 0.3, 80)
+    few = cluster_bootstrap([1.0, 1.0], ["a", "b"])
+    assert (few.low, few.high) == (0.0, 1.0)  # two companies say little
+
+
+def test_a_mean_that_is_not_a_proportion_keeps_its_interval() -> None:
+    e = cluster_bootstrap([1.0] * 12, ["a", "b", "c"] * 4, proportion=False)
+    assert (e.value, e.low, e.high) == (1.0, 1.0, 1.0)
 
 
 def test_a_ratio_of_sums_weighs_items_by_their_denominators() -> None:

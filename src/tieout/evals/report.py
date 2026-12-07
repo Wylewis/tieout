@@ -79,7 +79,7 @@ class Usage(BaseModel):
     usd_per_item: Decimal | None
     requests: float
     tool_calls: float
-    input_tokens: float  # uncached input, per item
+    input_tokens: float  # per item, cache reads and writes included
     cache_read_tokens: float
     cache_write_tokens: float
     output_tokens: float
@@ -261,7 +261,8 @@ def markdown(s: Summary) -> str:
         f"## {title}: {s.run_id}",
         "",
         f"{config}. {s.graded} of {s.planned} items graded.",
-        "Intervals: 95%, bootstrap over companies (10,000 resamples).",
+        "Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule "
+        "of three over companies.",
         "",
         "| metric | value |",
         "|---|---|",
@@ -289,8 +290,9 @@ def markdown(s: Summary) -> str:
         lines += [
             "",
             f"Cost: {usd}. Per item: {u.requests} requests, {u.tool_calls} tool calls, "
-            f"{u.input_tokens:,.0f} input tokens + {u.cache_read_tokens:,.0f} cache reads + "
-            f"{u.cache_write_tokens:,.0f} cache writes, {u.output_tokens:,.0f} output tokens. "
+            f"{u.input_tokens:,.0f} input tokens ({u.cache_read_tokens:,.0f} read from the "
+            f"cache, {u.cache_write_tokens:,.0f} written to it), {u.output_tokens:,.0f} output "
+            "tokens. "
             f"Latency: mean {u.seconds_mean} s, p50 {u.seconds_p50} s, p90 {u.seconds_p90} s.",
         ]
     return "\n".join(lines) + "\n"
