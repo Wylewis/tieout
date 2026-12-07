@@ -25,6 +25,7 @@ from tieout.config import Settings
 from tieout.errors import NotFoundError
 from tieout.filings.search import search_filings
 from tieout.filings.sections import SectionReader
+from tieout.retrieval.search import FilingSearcher
 from tieout.sec.cache import CacheMeta, DiskCache
 from tieout.sec.client import SecClient
 from tieout.sec.edgar import TICKERS_URL, EdgarApi
@@ -79,6 +80,11 @@ async def record(api: EdgarApi) -> list[str]:
         latest = (await search_filings(api, ticker, form, limit=1)).filings[0]
         page = await reader.get_section(latest.filing_id, item)
         notes.append(f"{ticker} {form} {latest.filing_id}: item {page.item}, {page.total_pages} p.")
+
+    # search_filing indexes the primary document and any Exhibit 13, found in the filing index.
+    searcher = FilingSearcher(reader, mode="bm25")
+    annual = (await search_filings(api, "AAPL", "10-K", limit=1)).filings[0]
+    await searcher.search(annual.filing_id, "net sales by reportable segment")
 
     # The latest Apple earnings 8-K (Item 2.02) and its press release exhibit.
     eight_ks = await search_filings(api, "AAPL", "8-K", limit=40)

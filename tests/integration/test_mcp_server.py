@@ -20,7 +20,15 @@ from tieout.config import Settings
 from tieout.mcp_server.server import build_server
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "sec"
-TOOLS = {"search_filings", "get_section", "get_xbrl_fact", "get_frame", "calculate", "tie_out"}
+TOOLS = {
+    "search_filings",
+    "get_section",
+    "search_filing",
+    "get_xbrl_fact",
+    "get_frame",
+    "calculate",
+    "tie_out",
+}
 REV24 = {"ticker": "AAPL", "concept": "revenue", "period": "FY2024"}
 
 pytestmark = pytest.mark.anyio
@@ -29,7 +37,11 @@ pytestmark = pytest.mark.anyio
 @pytest.fixture
 async def client() -> AsyncIterator[Client]:
     settings = Settings(
-        _env_file=None, sec_user_agent="tieout-tests", cache_dir=FIXTURES, offline=True
+        _env_file=None,
+        sec_user_agent="tieout-tests",
+        cache_dir=FIXTURES,
+        offline=True,
+        retrieval_mode="bm25",  # no model downloads in tests
     )
     async with Client(build_server(settings)) as connected:
         yield connected
@@ -49,7 +61,7 @@ async def error_text(client: Client, tool: str, arguments: dict[str, Any]) -> st
     return " ".join(getattr(c, "text", "") for c in result.content)
 
 
-async def test_lists_six_described_read_only_tools(client: Client) -> None:
+async def test_lists_seven_described_read_only_tools(client: Client) -> None:
     tools = {t.name: t for t in (await client.list_tools()).tools}
     assert set(tools) == TOOLS
     for tool in tools.values():
@@ -74,6 +86,21 @@ async def test_search_then_read_a_section(client: Client) -> None:
     assert page["text"]
     assert page["page"] == 1
     assert page["source_url"].startswith("https://www.sec.gov/Archives/edgar/data/320193/")
+
+
+async def test_search_filing_finds_the_passage_with_its_item(client: Client) -> None:
+    found = await call(client, "search_filings", {"ticker": "AAPL", "form": "10-K", "limit": 1})
+    filing_id = found["filings"][0]["filing_id"]
+    result = await call(
+        client,
+        "search_filing",
+        {"filing_id": filing_id, "query": "total net sales by reportable segment", "k": 3},
+    )
+    assert result["mode"] == "bm25"
+    assert result["total_chunks"] > 100
+    assert len(result["hits"]) == 3
+    assert any("Americas" in hit["text"] for hit in result["hits"])
+    assert all(hit["source_url"].startswith("https://www.sec.gov/") for hit in result["hits"])
 
 
 async def test_get_xbrl_fact_returns_the_value_with_its_period_and_source(client: Client) -> None:
@@ -145,7 +172,11 @@ async def test_runs_over_stdio(tmp_path: Path) -> None:
     server = StdioServerParameters(
         command=sys.executable,
         args=["-m", "tieout.mcp_server"],
-        env={"TIEOUT_OFFLINE": "true", "TIEOUT_CACHE_DIR": str(FIXTURES)},
+        env={
+            "TIEOUT_OFFLINE": "true",
+            "TIEOUT_CACHE_DIR": str(FIXTURES),
+            "TIEOUT_RETRIEVAL_MODE": "bm25",
+        },
         cwd=tmp_path,  # no .env here: the server reads only what this test passes
     )
     async with Client(server) as stdio:

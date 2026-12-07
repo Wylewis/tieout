@@ -1,8 +1,8 @@
 {
   "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
-  "fetched_at": "2026-12-06T22:16:35.897681Z",
+  "fetched_at": "2026-12-07T15:38:57.664772Z",
   "status": 200,
   "content_type": "text/html",
-  "sha256": "f29836b5fa61edbf9890df43fcad0dc62add6d79e1ad43b8166da572d597c01f",
-  "size": 1650117
+  "sha256": "9e6a63eef285575c85af41fe17aeb3694e5a3bcccd0c531c7ec59a0a926e073a",
+  "size": 1650112
 }

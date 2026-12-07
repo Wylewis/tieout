@@ -7,12 +7,46 @@ figure in an answer is checked against SEC XBRL data or the exact filing text an
 **verified in XBRL**, **found only in text** or **unverifiable**. When it can't back the figure
 that answers the question, it abstains instead of guessing.
 
-> **Status: Phase 2 of 6 done (in review).** The SEC data layer, the exact calculator, the
-> tie-out verifier and the MCP server work and are checked on real filings of ten companies;
-> the agent and the evaluations come next. See [`docs/STATE.md`](docs/STATE.md) for what is
-> done and how it was checked.
+> **Status: Phase 3 of 6 done (in review).** The SEC data layer, the exact calculator, the
+> tie-out verifier, the MCP server, retrieval within a filing and the agent work and are checked
+> on real filings; the benchmark runs come next. See [`docs/STATE.md`](docs/STATE.md) for what
+> is done and how it was checked.
 
-## What works today
+## Ask a question
+
+```bash
+uv sync --extra agent  # + --extra retrieval: reranked search (torch, two 0.6B models)
+cp .env.example .env   # then put your name and email in SEC_USER_AGENT (SEC requires it)
+ant auth login         # or set ANTHROPIC_API_KEY
+
+uv run tieout ask "What was Apple's revenue growth in fiscal 2025?"
+```
+
+```text
+Apple's revenue grew 6.4% [1] in fiscal 2025, from $391,035 million [2] in fiscal 2024 to
+$416,161 million [3] in fiscal 2025.
+
+Sources:
+[1] 6.4%: verified in XBRL. calculated: pct_change(rev24, rev25); rev24 = 391,035,000,000,
+    rev25 = 416,161,000,000
+[2] $391,035 million: verified in XBRL. us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax,
+    FY2024 (2023-10-01..2024-09-28), 10-K filed 2026-11-03 https://www.sec.gov/Archives/...
+[3] $416,161 million: verified in XBRL. ...
+
+anthropic:claude-haiku-5-5: 3 requests, 3 tool calls, 17,680 input tokens (11,177 cached),
+914 output, $0.0014, 24.1 s
+```
+
+The model works with the tools below and submits its answer with every figure as a placeholder
+declared apart, with its source. TieOut then ties out each figure (no model involved), sends
+the problems back once, and abstains if a figure that answers the question is still not
+backed. Questions in Spanish get answers in Spanish, with figures written in Spanish format by
+code. `--model ollama:qwen3.5:9b` runs a local model through the same loop (in its first runs
+it found the right figures but once gave a revenue as the growth: tie-out checks figures, not
+whether they answer the question; see [`docs/STATE.md`](docs/STATE.md)). `--no-verify` and
+`--no-calc` are the ablations; every run leaves a JSONL trace with tokens, cost and latency.
+
+## The tools on their own
 
 ```bash
 uv sync
@@ -22,6 +56,7 @@ uv run tieout filings AAPL --form 10-K --limit 3
 uv run tieout fact AAPL revenue FY2024
 uv run tieout frame revenue CY2024 -t AAPL -t MSFT -t GOOGL
 uv run tieout section <filing_id from the first command> "MD&A"
+uv run tieout search <filing_id> "revenue by reportable segment"
 ```
 
 Companies are named by ticker or by CIK; a CIK also reaches registrants without a ticker,
@@ -35,6 +70,9 @@ new holding company in 2026.
 - `frame`: one concept across companies for a calendar period.
 - `section`: one Item of a filing (or an exhibit such as `EX-99.1`) as text, with tables as
   Markdown.
+- `search`: the passages and tables of one filing that best match a query. With
+  `uv sync --extra retrieval`, dense embeddings fused with BM25 and re-scored by a local
+  cross-encoder; without it, BM25.
 
 All requests respect SEC's fair-access policy (declared User-Agent, at most 8 requests per
 second) and are cached on disk; `--offline` uses the cache only.
@@ -59,10 +97,10 @@ millones"). An XBRL disagreement is final: the filing text never turns a wrong-y
 
 ## MCP server
 
-`tieout-mcp` exposes six tools to any MCP client: `search_filings`, `get_section`,
-`get_xbrl_fact`, `get_frame`, `calculate` and `tie_out`. Claude Code picks it up from the
-committed [`.mcp.json`](.mcp.json) when the project is opened (it asks once to approve it);
-elsewhere:
+`tieout-mcp` exposes seven tools to any MCP client: `search_filings`, `get_section`,
+`search_filing`, `get_xbrl_fact`, `get_frame`, `calculate` and `tie_out`. Claude Code picks it
+up from the committed [`.mcp.json`](.mcp.json) when the project is opened (it asks once to
+approve it); elsewhere:
 
 ```bash
 claude mcp add --transport stdio tieout -- uv run tieout-mcp
@@ -81,6 +119,13 @@ claude mcp add --transport stdio tieout -- uv run tieout-mcp
 - **Adversarial tie-out set:** figures built from values ten companies reported, then altered
   (+/-1%, one tick, x1,000, sign, wrong year, another company). All 360 true figures verify and
   none of 3,409 altered ones do ([report](docs/evidence/tieout-adversarial.md)).
+- **Agent with a scripted model:** the whole loop on recorded SEC data, with the model's turns
+  written in the test: a wrong figure caught and repaired, undeclared digits flagged, Spanish
+  answers, the ablations, budget limits, replay. No test calls a model.
+- **Evidence recall** on FinanceBench's 10-K and 10-Q questions: searching the right filing
+  with the question, the evidence passage is in the top 10 for 75% of 164 passages with the
+  reranker, 65% with embeddings alone and 27% with BM25
+  ([report](docs/evidence/retrieval-recall.md)).
 
 ## Development
 

@@ -2,7 +2,92 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 2: calculator, tie-out, MCP server (done, in review)
+## Phase 3: retrieval and the agent (done, in review)
+
+Last updated: 2026-12-07.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| Chunking | One filing's primary document and any Exhibit 13 cut along its Items; every table its own chunk (split by rows, header repeated) with the text that introduces it; prose cut at sentence ends near 1,600 characters | `tests/unit/test_retrieval.py` on a synthetic 10-K; 72 FinanceBench filings chunked (below) |
+| `search_filing` | BM25 (figures kept whole, stemmed words), dense (Qwen3-Embedding-0.6B), reciprocal rank fusion, Qwen3-Reranker-0.6B (the default, `rerank`), all in float16 on a GPU; one numpy index per filing, embeddings cached on disk; BM25 alone without the retrieval extra | `tests/unit/test_retrieval.py` with stand-in encoder and reranker; MCP and agent tests on the recorded Apple 10-K; recall below |
+| FinanceBench map | All 72 FinanceBench 10-K and 10-Q documents mapped to EDGAR accessions (`evals/data/financebench_filings.csv`) | The 9 accession numbers in FinanceBench's own links all agree; Johnson & Johnson's 52/53-week fiscal 2022 fixed |
+| Evidence recall | Passages aligned to chunks by character 10-gram coverage, independent of retrieval; recall@1/3/5/10 and MRR per mode | `tests/unit/test_retrieval.py`; results below and in [`docs/evidence/retrieval-recall.md`](evidence/retrieval-recall.md) |
+| Parser fix | Absolutely positioned divs on one line read as one block (General Mills' 2022 10-K) | `tests/unit/test_parse.py` (fails without the fix) |
+| MCP `search_filing` | Seventh tool of `tieout-mcp`; descriptions and argument types shared with the agent (`tieout/tool_args.py`) | `tests/integration/test_mcp_server.py` (in-process and stdio) |
+| Agent | `submit_answer` with placeholders and declared figures; tie-out of every figure; undeclared digits and wrong-language replies flagged; one repair round; abstention on an unbacked key figure; Spanish figures written by code; request, input and cost limits; JSONL traces and replay | `tests/integration/test_agent.py` (17 scripted runs on recorded SEC data: a wrong figure caught and repaired, kept wrong and abstained, undeclared digits, a computed figure, Spanish answers, both ablations, a tool error, the request limit, replay), `tests/unit/test_agent_parts.py` |
+| Backends | `anthropic:` (`ant auth login` profile or `ANTHROPIC_API_KEY`), `ollama:`, `replay:` | Live runs below on Claude Haiku 5.5 and on `qwen3.5:9b` through Ollama; `replay:` in tests |
+| CLI | `tieout ask` (`--model`, `--no-verify`, `--no-calc`, `--max-usd`, `--json`) and `tieout search` | `tests/integration/test_cli_ask.py` (replayed runs, offline) |
+
+### Checks on real data (2026-12-07)
+
+- **Evidence recall on FinanceBench** (`scripts/retrieval_recall.py`, local models, $0): 164
+  evidence passages of 127 questions about 72 filings (31,844 chunks), all 164 aligned to EDGAR
+  chunks. Searching the right filing with the question:
+
+  | Mode | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | Per query (M5 Pro) |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | `bm25` | 7.9% | 17.1% | 22.6% | 26.8% | 0.154 | 2 ms |
+  | `dense` | 24.4% | 40.2% | 50.0% | 64.6% | 0.362 | 59 ms |
+  | `hybrid` | 18.9% | 36.0% | 43.9% | 54.3% | 0.310 | 52 ms |
+  | `rerank` (default) | 28.7% | 55.5% | 61.6% | 75.0% | 0.433 | 6,803 ms |
+
+  Fusion lost to dense alone: BM25 misses passages that use the filing's words ("total net
+  sales") for the question's ("revenue"). The reranker's misses are mostly passages outside its
+  pool of 30 (36 of 41). Decision 035. The first run, in float32, swapped on this 24 GB machine
+  and was stopped after 3 of 72 filings; float16 fixed it (decision 034). Report:
+  [`docs/evidence/retrieval-recall.md`](evidence/retrieval-recall.md).
+
+- **Live agent runs on Claude Haiku 5.5** (`tieout ask`, 4 runs, $0.0059 in all):
+  - "What was Apple's revenue growth in fiscal 2025?": 6.4%, $391,035 million and $416,161
+    million, all three `verified_xbrl` (the growth recomputed from the reported values).
+    3 requests, 17,680 input tokens (11,177 from the cache), $0.0014, 24 s.
+  - Microsoft's fiscal 2025 net income and its growth, asked in Spanish, first version: read
+    as Spanish, the model's "$88.136 mil millones" was 1,000 times too large and, after the
+    repair round, its "101,832 millones" (English separators) 1,000 times too small. TieOut
+    abstained: no wrong figure shown, but no answer either (5 requests, $0.0018). That led to
+    decision 032.
+  - Same question after the change: 101.832 and 88.136 millones de dolares and 15,5 %, all
+    `verified_xbrl`, in Spanish format. 3 requests, $0.0013, 6.5 s.
+  - The Apple question again after decision 036: the same three figures, all
+    `verified_xbrl`. 3 requests, 3 tool calls, $0.0014, 5.6 s.
+- **Live agent runs on `qwen3.5:9b`** (Ollama 7.6 GB, local, $0), the same Apple question:
+  - First run: the right tools in the right order (both revenues from XBRL, the growth from
+    `calculate`), then three `submit_answer` calls rejected because the derivation's inputs
+    were a list and the schema wanted a mapping. The run stopped with no answer (6 requests,
+    47 s). That led to decision 036, and showed failed runs reporting 0 tool calls (fixed).
+  - Second run: the inputs list was right, but the computed figure lacked its `text` twice,
+    so the model dropped it and answered "Apple's revenue growth in fiscal 2025 was $416.161
+    billion": fiscal 2025 revenue, correctly tied out and `verified_xbrl`, given as the
+    growth. 7 requests, 4 tool calls, 50 s. Tie-out checks that each figure is what the
+    filings report, not that it answers the question; accuracy is graded in Phase 4.
+
+Test run on 2026-12-07: 515 passed, 4 live tests deselected; line + branch coverage 92%
+(`uv run pytest --cov=tieout --cov-branch`). The model-loading code of the dense encoder and
+reranker is exercised by the recall script, not by the tests. CI installs the agent extra and
+not the retrieval extra; the same suite passes in an environment without torch.
+
+### Known limitations
+
+- **A verified figure can still be the wrong answer.** Tie-out backs each figure against the
+  filings; whether the figures answer the question is not checked (`qwen3.5:9b` gave a
+  revenue as a growth rate, above). Phase 4 grades answers.
+- **No accuracy numbers yet.** The live runs above are smoke tests. Accuracy, fabricated-figure
+  rate and abstention on FinanceBench and the TieOut-XBRL set are Phase 4.
+- **Repair is one round.** A model that repeats a wrong figure gets an abstention, by design.
+- **Verifier details stay in English** inside a Spanish abstention (the lead-in is Spanish).
+- **Positioned layouts** (General Mills 2022) have no structured tables, so a figure quoted
+  from them is checked against the text without table units.
+- **The per-request input limit** is checked on the provider's token count after a response,
+  so the request that crosses it is billed.
+- **Reranking is slow on a laptop:** 6.8 s per search on an M5 Pro, plus about 30 s to embed a
+  filing the first time; on a CPU it would be far slower (`TIEOUT_RETRIEVAL_MODE=dense`).
+- **Recall is measured within the right filing.** Picking the filing is the agent's job and
+  is not part of these numbers; FinanceBench's earnings releases and 8-Ks are not in them yet.
+- **Claude Code approval** of the project MCP server is still a manual step.
+
+## Phase 2: calculator, tie-out, MCP server (done, merged)
 
 Last updated: 2026-12-07.
 

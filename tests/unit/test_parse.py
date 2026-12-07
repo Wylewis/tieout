@@ -217,3 +217,29 @@ def test_units_come_from_the_sentence_that_introduces_a_run_of_tables() -> None:
     head = tables["T2"].to_markdown().split("\n")[0]
     assert head == "[Table T2] Other Current Liabilities (in millions)"
     assert tables["T3"].to_markdown().split("\n")[0] == "[Table T3]"
+
+
+POSITIONED = b"""<html><body>
+<div style="position:absolute;top:100px;left:10px">Net sales</div>
+<div style="position:absolute;top:100px;left:300px">$</div>
+<div style="position:absolute;top:100px;left:320px">19,857.2</div>
+<div style="position:absolute;top:120px;left:10px">Cost of sales</div>
+<div style="position:absolute;top:120px;left:320px">12,912.1</div>
+<div style="position:absolute;top:140px;left:10px">Gross margin</div>
+<div style="position:absolute;top:140px;left:320px">12,912.1</div>
+<p>Plain paragraph one.</p><p>Plain paragraph two.</p>
+</body></html>"""
+
+
+def test_absolutely_positioned_cells_on_one_line_become_one_block() -> None:
+    """Some filings (General Mills' 2022 10-K) lay tables out as absolutely positioned divs.
+    Read one div per block, a repeated number looks like a page artifact and is dropped, and a
+    row loses its figures. Divs sharing a `top` are one printed line."""
+    texts = [b.text for b in parse_document(POSITIONED).blocks]
+    assert texts == [
+        "Net sales $ 19,857.2",
+        "Cost of sales 12,912.1",
+        "Gross margin 12,912.1",
+        "Plain paragraph one.",
+        "Plain paragraph two.",
+    ]

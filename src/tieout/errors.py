@@ -50,3 +50,9 @@ class NotFoundError(TieOutError):
     def __init__(self, message: str, *, hints: list[str] | None = None) -> None:
         super().__init__(message)
         self.hints = hints or []
+
+
+def explain(err: Exception) -> str:
+    """The error and its hints, as one text a model can act on."""
+    hints: list[str] = getattr(err, "hints", [])
+    return "\n".join([str(err), *(f"hint: {h}" for h in hints)])

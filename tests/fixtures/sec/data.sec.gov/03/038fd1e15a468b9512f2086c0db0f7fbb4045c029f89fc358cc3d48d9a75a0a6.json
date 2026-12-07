@@ -1,6 +1,6 @@
 {
   "url": "https://data.sec.gov/api/xbrl/frames/us-gaap/RevenueFromContractWithCustomerIncludingAssessedTax/USD/CY2024.json",
-  "fetched_at": "2026-12-06T22:16:35.390099Z",
+  "fetched_at": "2026-12-07T15:38:56.922250Z",
   "status": 200,
   "content_type": "application/json",
   "sha256": "49a9a7daef2c4e6428a346cffcd8c58a43eb77c93a83bcde1b797b1970ba22e9",
