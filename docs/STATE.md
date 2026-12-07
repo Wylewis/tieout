@@ -2,7 +2,99 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 3: retrieval and the agent (done, in review)
+## Phase 4: datasets, eval harness, baseline (done, in review)
+
+Last updated: 2026-12-07.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| TieOut-XBRL | 40 companies, 8 questions each in English and Spanish (lookup, growth, margin, ratio, CAGR, change, cross-company, one to decline): dev 15 companies / 240 items, test 25 companies / 400 items. Gold from companyfacts by rules independent of `get_xbrl_fact`, in `Fraction`; a metric's tags name one quantity, and a year any of them reported with another value in any 10-K or 10-Q is dropped; test file locked by SHA-256 (decisions 037, 044). Version 2, rebuilt 2026-12-07 (below) | `tests/unit/test_xbrl_set.py` (fiscal-year naming with a slipped focus, disagreeing tags, a tag seen only as a prior-year column, restatements, a proxy statement, related quantities that are not aliases, gold math, the committed set and its lock); `scripts/build_xbrl_set.py --check` |
+| FinanceBench items | The 127 questions about 10-K / 10-Q filings found on EDGAR less two errata: 125 questions, 31 companies, all held out (decision 040) | `tests/integration/test_harness.py` |
+| Grading | By code at the precision asked, decreases read from the prose, within-1% apart; abstention outcomes; fabricated-figure oracle independent of the verifier; citation precision from tie-out, audited after the run when the verifier is off; FinanceBench by code or by a Haiku judge (decisions 038-040) | `tests/unit/test_grading.py` |
+| Statistics | Ratio-of-sums metrics, 95% cluster bootstrap over companies, paired differences, rule of three at 0% / 100% (decision 041) | `tests/unit/test_stats.py` (synthetic data with known answers) |
+| Harness | Resumable runs, bounded concurrency, spend cap reserved before a question starts, retries with backoff on rate limits and overloads, held-out gate and `evals/final-runs.jsonl` (decision 042); one GPU model call at a time in `search_filing` | `tests/integration/test_harness.py` (resume, retry, cap, waiting under the cap, gate, judge, the real orchestrator on recorded SEC data) |
+| CLI | `tieout eval run` (dataset, split, model, ablations, `--limit`, `--kind`, `--lang`, caps, `--final`, `--retry-errors`) and `tieout eval report` (`metrics.json`, `report.md`, `--against` for paired differences, refused across versions of a set) | `tests/unit/test_cli_eval.py` |
+| `get_xbrl_fact` aliases | `cash` is cash and cash equivalents only; `cash_and_restricted_cash` is its own metric; `revenue` takes utilities' total operating revenues (`RegulatedAndUnregulatedOperatingRevenue`) before contract revenue (decision 044) | `tests/unit/test_facts.py`; SEC fixtures re-recorded with `scripts/build_fixtures.py` (one new frame; `us-gaap:Cash` no longer kept) |
+
+### Checks on real data (2026-12-07)
+
+- **Smoke runs on Claude Haiku 5.5, verifier off** (10 seeded dev items, 7 companies, 5 English
+  and 5 Spanish; [report](evidence/eval-smoke.md)):
+  - First run: 7 right, 2 wrong, 1 rightly declined, $0.0100. Both wrong answers were the
+    set's fault: Verizon's gold net income was the consolidated figure because its DEF 14A
+    tags that value as `NetIncomeLoss`. Generator fixed, set rebuilt before any test run (4 dev
+    and 3 test questions changed); the oracle's false "fabricated" for a rate computed from
+    other reported values fixed too.
+  - Second run, on the rebuilt set: 10 of 10 (accuracy 100.0%, 95% interval [70.0, 100.0]
+    by the rule of three), no fabricated figure among 23, every declared figure backed by its own
+    citation. $0.0089, so $0.0009 per question: 3.2 requests, 3.5 tool calls, 20,644 input
+    tokens (18,648 read from the cache), 911 output tokens; latency p50 7.7 s, p90 39.3 s.
+  - Ten items say little about accuracy; they size the runs.
+- **Baseline: Claude Sonnet 5.5, verifier off, on version 1 of TieOut-XBRL** ([report and failure review](evidence/eval-baseline.md)):
+  - Dev (240 items, 15 companies; run `baseline-sonnet-dev-noverify`): accuracy 99.2%
+    [97.5, 100.0]; answerable 99.0% (208 of 210); every question to decline declined (30),
+    none answerable declined; 2 of 572 figures fabricated per the oracle; citation precision
+    99.1%. The two wrong answers are one rounding error in English and Spanish (PepsiCo's
+    54.554% margin written as 54.5%). $2.8523, $0.0119 a question; p50 5.6 s.
+  - Test, final run (400 items, 25 companies; `final-sonnet-test-noverify`, logged in
+    `evals/final-runs.jsonl`): **accuracy 96.5% [92.5, 99.5]**, answerable 96.0% (336 of
+    350); 50 of 50 declined rightly, none answerable declined; fabricated figures 0.7% (6 of
+    884); citation precision 97.9% (855 of 873); no errors. $5.4081, $0.0135 a question;
+    p50 5.9 s, p90 8.6 s.
+  - **All 14 wrong test answers are defects of the set** (decision 043): seven questions whose
+    gold is another quantity than the one asked (Chevron's and Target's cash, Duke Energy's
+    revenue). The model gave the figures the filings report for the questions as worded, so
+    against the filings it answered all 400 right. The six "fabricated" figures are correct
+    ones the oracle cannot ground (printed in Chevron's 10-K, absent from companyfacts).
+  - **What the review found for Phase 5:** TieOut-XBRL is at ceiling for Sonnet without the
+    verifier, so the verifier's effect has to show on weaker models and FinanceBench. Of the
+    18 test figures tie-out does not back, 9 are the agent's declarations (derivations that
+    divide inputs by a million, decreases stated as magnitudes) and 9 are correct figures the
+    filing parser misses (a scale stated outside the table's caption; statements filed under
+    the last Item heading): with the verifier on, the second kind would turn right answers
+    into abstentions.
+- **TieOut-XBRL version 2** (rebuilt 2026-12-07 after the baseline, decision 044): the fixed
+  rules, run offline on the same cached SEC data that reproduces version 1 byte for byte.
+  2 dev questions changed (Merck's net income for 2022 and 2023 is dropped: `ProfitLoss`
+  differs for those years in later reports) and 13 test questions (Chevron's, Target's and JPMorgan's
+  cash, Duke Energy's revenue, ConocoPhillips' 2021 net income, and Coca-Cola's lookup, which
+  now draws cash), each in both languages. Test lock: `b6c4a2a3...` (v1, the baseline's) to
+  `ecb1fcb2...` (v2). The baseline's numbers are on version 1 and do not pair with runs on
+  version 2.
+
+Test run on 2026-12-07: 595 passed, 4 live tests deselected; line + branch coverage 92%.
+
+### Pending (carried to Phase 5)
+
+- **A baseline on version 2:** the Sonnet 5.5 no-verifier configuration of the Phase 5 matrix,
+  run on version 2, is the baseline its other configurations pair with (decision 044).
+- **Before Phase 5, on dev only:** tool guidance so derivations never rescale their inputs
+  and decreases are declared with their sign; the parser's scale detection (header cells
+  such as "(millions, except footnotes)", statement headings) and statements placed after
+  the last Item; an oracle that also grounds figures printed in the cited filing.
+- **FinanceBench runs:** none yet. Its filings are longer than XBRL lookups need, so a
+  question will cost several times a TieOut-XBRL one; the first run will be a final run with
+  its own cap.
+- **Judge validation:** 40 FinanceBench answers labeled by Diego, to report the judge's
+  agreement before its grades are used.
+- **Phase 5 sizing**, from the costs measured here: a TieOut-XBRL test run is about $5.4 on
+  Sonnet 5.5, $0.4 on Haiku 5.5 (smoke-run rate), about $11 on Opus 5.5 (twice Sonnet's
+  prices), and $0 locally; the verifier adds a repair round where a figure fails.
+
+### Known limitations
+
+- **The oracle is lenient one way and strict the other.** Any value a company ever reported
+  in companyfacts grounds a figure, so a real number from the wrong year or line counts as
+  not fabricated (it is graded wrong). But a correct figure printed only in the filing's text,
+  with no companyfacts value, counts as fabricated (six in the test baseline).
+- **TieOut-XBRL asks what XBRL can answer.** Annual figures and their arithmetic only; no
+  quarters, segments or text.
+- **The spend cap can be passed by one model request** per running question: a question's own
+  cap is checked after each response.
+
+## Phase 3: retrieval and the agent (done, merged)
 
 Last updated: 2026-12-07.
 

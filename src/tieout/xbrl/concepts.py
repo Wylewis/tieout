@@ -4,7 +4,12 @@ Companies tag the same economic line with different concepts, and switch over ti
 moved from SalesRevenueNet to RevenueFromContractWithCustomerExcludingAssessedTax when
 ASC 606 arrived in 2018). Lookups try candidates in order and take the first one that has a
 value for the requested period. The order encodes intent: `Revenues` (total revenue) beats
-`RevenueFromContract…` (contract revenue only) when a company reports both.
+`RevenueFromContract…` (contract revenue only) when a company reports both, and so does
+`RegulatedAndUnregulatedOperatingRevenue`, the total operating revenues of utilities.
+
+Candidates of one metric name one quantity. A related but different line gets its own metric:
+cash and cash equivalents is neither cash alone nor the total with restricted cash (Chevron
+at the end of 2025: $6,293 million, and $7,285 million with restricted cash).
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ METRICS: tuple[Metric, ...] = (
         "revenue",
         (
             _G + "Revenues",
+            _G + "RegulatedAndUnregulatedOperatingRevenue",
             _G + "RevenueFromContractWithCustomerExcludingAssessedTax",
             _G + "RevenueFromContractWithCustomerIncludingAssessedTax",
             _G + "SalesRevenueNet",
@@ -141,12 +147,16 @@ METRICS: tuple[Metric, ...] = (
     ),
     Metric(
         "cash",
-        (
-            _G + "CashAndCashEquivalentsAtCarryingValue",
-            _G + "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
-            _G + "Cash",
+        (_G + "CashAndCashEquivalentsAtCarryingValue",),
+        synonyms=("cash and cash equivalents", "cash and equivalents"),
+    ),
+    Metric(
+        "cash_and_restricted_cash",
+        (_G + "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",),
+        synonyms=(
+            "cash, cash equivalents and restricted cash",
+            "cash including restricted cash",
         ),
-        synonyms=("cash and cash equivalents",),
     ),
     Metric("inventory", (_G + "InventoryNet",), synonyms=("inventories",)),
     Metric(

@@ -434,3 +434,142 @@ limit. Objects with arbitrary keys (`additionalProperties`) are the JSON Schema 
 and providers handle worst, and OpenAI's strict mode cannot express them at all; a list of
 objects with fixed fields works everywhere. On the next run the model wrote the list
 correctly. Claude Haiku 5.5 gave the same answer as before the change.
+
+## 037. TieOut-XBRL: gold from companyfacts by rules of its own, split by company (2026-12-07)
+
+**Decision.** 40 companies across nine sectors, eight questions each (lookup, growth, margin,
+balance-sheet ratio, three-year revenue CAGR, change, a cross-company revenue ratio, and one
+to decline: a gross profit the company does not report, or a fiscal year that has not ended),
+each written in English and Spanish: 320 questions, 640 items. Every question states the
+fiscal year's end date and the precision wanted. Gold values come from SEC companyfacts with
+rules independent of `get_xbrl_fact`: a fiscal year is a 10-K's current period, named by
+counting back from the latest 10-K (whose name is the majority of each 10-K's declared focus
+plus its rank); a value is used only when every us-gaap tag of the metric's alias list that
+reports it agrees, and when no 10-K or 10-Q ever reported another value for any of those
+tags and the period; arithmetic in `Fraction`. Companies, not questions, are split: 15 dev,
+25 test (seed 2026). The test file's SHA-256 is committed next to it.
+**Alternatives.** Gold from `get_xbrl_fact` (one bug would grade itself right); hand-written
+questions (few, slow, not reproducible); splitting questions at random (a model tuned on one
+company's dev questions would meet the same company in test); dropping Spanish.
+**Why.** An exact, independent gold is what makes "accuracy" mean something, and a value the
+company reported two ways is left out rather than guessed. The first smoke run found the one
+leak these rules had: a proxy statement's pay-versus-performance table tags Verizon's
+consolidated net income as `NetIncomeLoss`, which looked like a restatement, removed that tag
+and left `ProfitLoss` (a different net income) alone as gold. Proxy statements no longer
+count and a restated year is never filled in from another tag; the set was rebuilt before any
+test run (4 dev and 3 test questions changed, [evidence](evidence/eval-smoke.md)). Rebuilding
+the set (`scripts/build_xbrl_set.py`) changes the test file only if SEC's data changed, and a
+changed file is refused for final runs until it is locked again and recorded in STATE.
+
+## 038. Answers graded by code at the precision the question asks (2026-12-07)
+
+**Decision.** The value of an answer is its key figure (else a declared figure, else a number
+in its prose), read with `parse_quantity`. It is right when it is within half a unit of the
+precision asked ($0.5 million, 0.05 points, 0.005) of the exact gold, in the gold's unit
+(dollars accepted for per-share questions). A decrease written as a positive figure counts as
+negative when the prose says "fell", "declined", "cayeron" and the like. Within 1% is reported
+apart. A run that stopped is an error, not a wrong answer.
+**Alternatives.** A model judge for every answer; a fixed 1% tolerance; exact string match.
+**Why.** Deterministic grading costs nothing and cannot drift; a tolerance looser than the
+precision asked would count the rounding errors tie-out is built to catch.
+
+## 039. Fabricated figures: an oracle independent of the verifier (2026-12-07)
+
+**Decision.** A figure is fabricated when it matches, at its stated precision, no value the
+question's companies ever reported in XBRL (any concept, period, unit), nor the gold, its
+inputs, or a difference, ratio or percentage change between two of those inputs or between two
+amounts the answer states or cites that are themselves reported values. TieOut-XBRL only.
+Citation precision (declared figures their own citation backs) comes from `tie_out`; with the
+verifier off it is measured by tying out the final draft after the run, which changes nothing
+in the answer.
+**Alternatives.** Count unverifiable figures as fabricated (the verifier would grade itself);
+a model judge of fabrication; the oracle on FinanceBench too.
+**Why.** The thesis is that verification lowers fabricated figures, so the measure must not
+come from the verifier. The oracle is lenient (any reported value grounds a figure), so the
+rate is a lower bound. A rate computed right from the wrong year's reported values is wrong
+but not fabricated (the first version called it fabricated; found in the smoke run). On
+FinanceBench, answers compute figures from inputs no gold lists, so the same test would
+overcount.
+
+## 040. FinanceBench: the question as asked, all held out, judge where code cannot grade (2026-12-07)
+
+**Decision.** The 127 questions about a 10-K or 10-Q found on EDGAR, less two known errata
+(`evals/data/financebench_exclusions.csv`: issue 7's wrong Best Buy answer, issue 5's
+undated forecast), are asked as written: the agent finds the filing itself. FinanceBench has
+no dev split: every run of it is a final run. A reference that is one number with a unit cue
+is graded by code (within 1% or half its last digit); the rest by Claude Haiku 5.5 with a
+fixed rubric, which sees only the question, the reference and the candidate. The judge is to be
+validated against 40 answers labeled by hand before its numbers are reported.
+**Alternatives.** Give the agent the document (FinanceBench's "oracle" setting); a dev subset
+of FinanceBench; a stronger judge; grading everything by judge.
+**Why.** A user asks without naming an accession number, and Vals AI's finance benchmark gives
+agents the question alone. Phase 3 already used FinanceBench's evidence to choose the
+retrieval mode (decision 035); tuning anything else on it would make its number meaningless.
+
+## 041. Intervals by cluster bootstrap over companies (2026-12-07)
+
+**Decision.** Every metric is a ratio of sums with a 95% percentile interval from 10,000
+resamples of companies (seed 2026); paired differences between configurations reuse the same
+draws. At 0% or 100%, where resampling has no spread, the open side is the rule of three over
+the items (or figures) counted: below 3/n.
+**Alternatives.** Resampling questions; BCa intervals; Wilson intervals per metric; the rule
+of three over companies.
+**Why.** Questions about one company fail together (a fiscal calendar misread, an odd tag), so
+resampling questions overstates certainty: on synthetic data with ten all-right and ten
+all-wrong companies, the clustered interval is more than twice as wide. The first smoke report
+showed "100.0% [100.0, 100.0]" for ten items, which says nothing. The rule of three over
+companies was tried first and dropped: on the dev baseline's 210 answerable items (15
+companies), 208 right got [97.1, 100.0] from the bootstrap, while 210 right would have got
+[80.0, 100.0]: two more successes would have widened it. With no failure at all there is no
+clustering of failures to correct for, so counting items is the bound.
+
+## 042. Eval runs: resumable, capped before they spend, held-out gate (2026-12-07)
+
+**Decision.** A run appends each graded result as it finishes and resumes from the file. A
+question starts only while the money spent plus every running question's own cap fits the
+run's cap (otherwise it waits, and the run stops when nothing is left running); each
+question stops at its own cap. Rate limits, overloads, server errors and dropped connections
+(pydantic-ai's error classes) are retried three times with backoff; quota and authentication
+errors and budget stops are not. A test split needs `--final` and an intact lock, and every
+final run is appended to `evals/final-runs.jsonl`. `--limit` takes a seeded sample.
+**Alternatives.** Checking the cap after each answer (a run can overshoot by its concurrency
+times the per-question cap); a fixed list of items for smoke runs; no gate, a convention.
+**Why.** Diego's credits are the budget, so a run must not be able to spend past its cap
+whatever happens; a crash or a rate limit must not cost a rerun; and a test number is only
+honest if the test set was run once per configuration, which the log makes checkable.
+
+## 043. A final run is reported as run; defects it reveals in the set are listed apart (2026-12-07)
+
+**Decision.** The baseline's test number is the one the locked set gave: 96.5% accuracy. Its
+14 wrong answers trace to seven questions whose gold measures another quantity than the
+question asks (`docs/evidence/eval-baseline.md`); they are listed with the evidence, and the
+statement that the model answered all 400 right against the filings is made next to the
+official number, never in its place. Nothing was changed before the run was reported; Diego
+then chose to fix the rules and rebuild the set (decision 044), so 96.5% stays the number of
+version 1 of the test split.
+**Alternatives.** Report the number without the defective items; fix the generator, rebuild
+and rerun quietly; drop the run.
+**Why.** A held-out number is credible because nothing was adjusted after seeing it. A
+corrected number computed after the fact is a different, weaker claim, so it is labeled as
+such, and the defects stay visible to anyone checking the set.
+
+## 044. A metric's tags name one quantity; agreement over every periodic report; set rebuilt (2026-12-07)
+
+**Decision.** The alias map of `get_xbrl_fact` and of the generator lists, for each metric,
+only tags of the same quantity: `cash` is `CashAndCashEquivalentsAtCarryingValue` alone, and
+the total with restricted cash is its own metric (`cash_and_restricted_cash`); `us-gaap:Cash`
+(cash alone) is no alias. `revenue` adds `RegulatedAndUnregulatedOperatingRevenue`, the total
+operating revenues of utilities, ahead of contract revenue. The generator now checks what its
+docstring and decision 037 already said: a year is dropped when any tag of the metric reported
+another value for the period in any 10-K or 10-Q, a prior-year column of a later report
+included. TieOut-XBRL was rebuilt from the same cached SEC data (version 2): 2 dev questions
+and 13 test questions changed (each in both languages). `tieout eval report --against`
+refuses runs on different versions of a set, since ids are reused.
+**Alternatives.** List the seven defective questions as errata and keep the set (no rerun,
+comparable with the baseline, but a generator known to be wrong); keep the aliases and pick
+the first tag (the ambiguity stays hidden).
+**Why.** The Sonnet baseline's 14 wrong test answers (decision 043) were all gold that named
+another quantity than the question. A Phase 5 matrix will spend most of its budget on this
+set, so it should be right; the baseline's configuration reruns on version 2 as part of that
+matrix. The same aliases fed the agent's own tool, which returned Chevron's restricted-cash
+total when asked for cash.

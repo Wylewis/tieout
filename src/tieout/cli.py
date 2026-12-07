@@ -29,6 +29,7 @@ from tieout.xbrl.frames import FrameResult, get_frame
 
 if TYPE_CHECKING:
     from tieout.agent.schema import Answer
+    from tieout.evals.harness import ItemResult
 
 app = typer.Typer(
     name="tieout",
@@ -332,3 +333,188 @@ def ask(
     if answer.error:
         typer.secho(f"error: {answer.error}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1)
+
+
+# --------------------------------------------------------------------------------------------
+# tieout eval
+# --------------------------------------------------------------------------------------------
+
+eval_app = typer.Typer(
+    help="Run the agent over an eval dataset, graded, and report metrics.", no_args_is_help=True
+)
+app.add_typer(eval_app, name="eval")
+
+
+def _decimal(value: str, flag: str) -> Decimal:
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        typer.secho(f"error: {flag} {value!r} is not a number", err=True)
+        raise typer.Exit(2) from None
+
+
+def _progress(result: ItemResult, done: int, total: int) -> None:
+    usd = "unpriced" if result.usd is None else f"${result.usd:.4f}"
+    seconds = f"{result.answer.seconds:.1f} s"
+    typer.echo(f"[{done}/{total}] {result.id}  {result.grade.outcome}  {usd}  {seconds}")
+
+
+@eval_app.command("run")
+def eval_run(
+    dataset: Annotated[str, typer.Option(help="tieout-xbrl or financebench.")] = "tieout-xbrl",
+    split: Annotated[str, typer.Option(help="dev or test; test needs --final.")] = "dev",
+    model: Annotated[str | None, typer.Option(help="provider:model; default TIEOUT_MODEL.")] = None,
+    verify: Annotated[bool, typer.Option("--verify/--no-verify")] = True,
+    calc: Annotated[bool, typer.Option("--calc/--no-calc")] = True,
+    limit: Annotated[int | None, typer.Option(help="A seeded random sample of this size.")] = None,
+    kind: Annotated[list[str] | None, typer.Option(help="Only this kind (repeat).")] = None,
+    lang: Annotated[list[str] | None, typer.Option(help="Only this language (repeat).")] = None,
+    concurrency: Annotated[int, typer.Option(min=1, max=16)] = 2,
+    max_usd: Annotated[str, typer.Option(help="Cap for the whole run, in USD.")] = "1.00",
+    max_usd_per_question: Annotated[str | None, typer.Option(help="Cap per question.")] = None,
+    judge_model: Annotated[
+        str, typer.Option(help="Grades FinanceBench answers that are not one number.")
+    ] = "anthropic:claude-haiku-5-5",
+    run_id: Annotated[str | None, typer.Option(help="Resume this run, or name a new one.")] = None,
+    final: Annotated[bool, typer.Option(help="Run a held-out test split (logged).")] = False,
+    retry_errors: Annotated[
+        bool, typer.Option(help="On resume, rerun items that errored.")
+    ] = False,
+) -> None:
+    """Answer and grade every item of a split; resumable, capped in spend."""
+    try:
+        from tieout.agent.backends import build_backend  # noqa: PLC0415 - agent extra
+        from tieout.evals import harness as h  # noqa: PLC0415
+        from tieout.evals.report import summarize, write_report  # noqa: PLC0415
+    except ImportError:
+        typer.secho("error: `eval` needs the agent extra: uv sync --extra agent", err=True)
+        raise typer.Exit(1) from None
+    from tieout.verify.tieout import TieOutChecker  # noqa: PLC0415
+
+    settings = get_settings()
+    if _options.offline:
+        settings = settings.model_copy(update={"offline": True})
+    if dataset not in h.DATASETS:
+        typer.secho(f"error: --dataset must be one of {', '.join(h.DATASETS)}", err=True)
+        raise typer.Exit(2)
+    ds: h.Dataset = "tieout-xbrl" if dataset == "tieout-xbrl" else "financebench"
+    spec = model or settings.model
+    try:
+        items, config = h.plan_run(
+            ds,
+            split,
+            model=spec,
+            verify=verify,
+            calc=calc,
+            settings=settings,
+            limit=limit,
+            kinds=kind or (),
+            langs=lang or (),
+            run_id=run_id,
+            judge_model=judge_model,
+            final=final,
+            max_usd=_decimal(max_usd, "--max-usd"),
+            max_usd_per_question=(
+                _decimal(max_usd_per_question, "--max-usd-per-question")
+                if max_usd_per_question
+                else None
+            ),
+            concurrency=concurrency,
+        )
+        run_dir, resumed = h.open_run(config, h.runs_dir(settings.cache_dir))
+    except TieOutError as err:
+        typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    if not items:
+        typer.secho("error: no items match", err=True)
+        raise typer.Exit(1)
+    if final:
+        h.log_final("resumed" if resumed else "started", config)
+    typer.echo(
+        f"{'resuming' if resumed else 'starting'} {config.run_id}: {len(items)} items, "
+        f"{spec}, cap ${config.max_usd} (${config.max_usd_per_question}/question)"
+    )
+
+    async def main() -> h.RunOutcome:
+        async with make_client(settings) as client:
+            api = EdgarApi(client)
+            reader = SectionReader(api)
+            runner = h.EvalRunner(
+                config,
+                backend=build_backend(spec, settings),
+                services=h.Services(api, reader, _searcher(reader), TieOutChecker(api, reader)),
+                oracle=await h.build_oracle(api, items),
+                judge=build_backend(judge_model, settings) if ds == "financebench" else None,
+                run_dir=run_dir,
+                progress=_progress,
+            )
+            return await runner.run(items, retry_errors=retry_errors)
+
+    try:
+        outcome = asyncio.run(main())
+    except TieOutError as err:
+        typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    summary = summarize(config, outcome.results)
+    typer.echo("")
+    typer.echo(write_report(run_dir, summary))
+    typer.echo(f"spent ${outcome.spent:.4f}; results in {run_dir}")
+    if final:
+        h.log_final(
+            "stopped" if outcome.stopped else "finished",
+            config,
+            graded=summary.graded,
+            accuracy=None if summary.accuracy is None else round(summary.accuracy.value, 4),
+            usd=str(outcome.spent),
+            reason=outcome.stopped,
+        )
+    if outcome.stopped:
+        typer.secho(f"stopped: {outcome.stopped}", err=True, fg=typer.colors.YELLOW)
+        raise typer.Exit(3)
+
+
+@eval_app.command("report")
+def eval_report(
+    run_id: Annotated[str, typer.Argument(help="A run id under <cache>/evals/runs.")],
+    against: Annotated[
+        str | None, typer.Option(help="Another run on the same items: paired differences.")
+    ] = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Recompute a run's metrics (metrics.json, report.md) and print them."""
+    try:
+        from tieout.evals import harness as h  # noqa: PLC0415 - agent extra
+        from tieout.evals.report import (  # noqa: PLC0415
+            compare,
+            comparison_markdown,
+            summarize,
+            write_report,
+        )
+    except ImportError:
+        typer.secho("error: `eval` needs the agent extra: uv sync --extra agent", err=True)
+        raise typer.Exit(1) from None
+    root = h.runs_dir(get_settings().cache_dir)
+    try:
+        config = h.read_config(root / run_id)
+        results = h.read_results(root / run_id)
+        other = (h.read_config(root / against), h.read_results(root / against)) if against else None
+    except TieOutError as err:
+        typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    if other is not None and other[0].data != config.data:
+        # Item ids are reused across rebuilds of a set: a pair would compare different questions.
+        typer.secho(
+            f"error: {against} and {run_id} ran on different versions of the dataset; "
+            "their items do not pair",
+            err=True,
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(1)
+    summary = summarize(config, results)
+    text = write_report(root / run_id, summary)
+    if as_json:
+        typer.echo(summary.model_dump_json(indent=2))
+    else:
+        typer.echo(text)
+    if other is not None:
+        typer.echo(comparison_markdown(compare(other[1], results, (other[0].run_id, run_id))))

@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers import TICKERS, TICKERS_URL, FakeSec, company_facts, fact
+from tests.helpers import company_facts, fact
 from tests.unit.xbrl_data import A23, A24, AAPL_FACTS_URL, Q125, fake_sec
 from tieout.errors import NotFoundError
+from tieout.xbrl.concepts import resolve_concepts
 from tieout.xbrl.facts import get_xbrl_fact, normalize_unit
 
 
@@ -50,6 +51,43 @@ async def test_alias_falls_back_to_older_concept(tmp_path: Path) -> None:
     assert r.found
     assert r.concept == "us-gaap:SalesRevenueNet"
     assert r.value == Decimal(229234000000)
+
+
+def test_a_metric_names_one_quantity() -> None:
+    assert resolve_concepts("cash")[0] == ["us-gaap:CashAndCashEquivalentsAtCarryingValue"]
+    assert resolve_concepts("cash and equivalents") == resolve_concepts("cash")
+    assert resolve_concepts("cash including restricted cash")[0] == [
+        "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+    ]
+    revenue, _ = resolve_concepts("revenue")
+    total = revenue.index("us-gaap:RegulatedAndUnregulatedOperatingRevenue")
+    assert total < revenue.index("us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax")
+
+
+@pytest.mark.anyio
+async def test_a_utility_reports_revenue_as_total_operating_revenues(tmp_path: Path) -> None:
+    """Duke Energy: total operating revenues beat the narrower contract revenue."""
+    sec = fake_sec()
+    sec.json(
+        AAPL_FACTS_URL,
+        company_facts(
+            320193,
+            "Apple Inc.",
+            {
+                "us-gaap:RegulatedAndUnregulatedOperatingRevenue": {
+                    "USD": [fact("2024-09-28", 32_237, start="2023-10-01", accn=A24)]
+                },
+                "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax": {
+                    "USD": [fact("2024-09-28", 31_741, start="2023-10-01", accn=A24)]
+                },
+            },
+        ),
+    )
+    r = await get_xbrl_fact(sec.api(tmp_path), "AAPL", "revenue", "FY2024")
+    assert (r.concept, r.value) == (
+        "us-gaap:RegulatedAndUnregulatedOperatingRevenue",
+        Decimal(32_237),
+    )
 
 
 @pytest.mark.anyio
@@ -126,8 +164,7 @@ async def test_statement_values_beat_later_proxy_values(tmp_path: Path) -> None:
     10-K: "latest" must still return the 10-K's figure."""
     k24 = "0000320193-25-000010"
     proxy = "0001193125-25-070001"
-    sec = FakeSec()
-    sec.json(TICKERS_URL, TICKERS)
+    sec = fake_sec()
     sec.json(
         AAPL_FACTS_URL,
         company_facts(

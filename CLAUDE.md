@@ -21,6 +21,9 @@ uv run tieout ask "What was Apple's revenue growth in fiscal 2025?"   # the agen
 uv run tieout ask "..." --model ollama:qwen3.5:9b --no-verify --no-calc  # backends, ablations
 uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section | search
 uv run tieout-mcp                        # the MCP server on stdio (what .mcp.json starts)
+uv run tieout eval run --split dev --limit 10 --no-verify  # graded eval run; caps: $1 run, $0.10/q
+uv run tieout eval report <run_id> [--against <run_id>]    # metrics, 95% intervals, paired deltas
+uv run python scripts/build_xbrl_set.py --check  # rebuild TieOut-XBRL in memory, compare (needs .env)
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
 uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adversarial.md
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
@@ -45,8 +48,13 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
   (`anthropic:`, `ollama:`, `replay:`), the `submit_answer` schema, verifier, Spanish
   rendering of figures (`localize`), JSONL traces. Needs the agent extra.
 - `src/tieout/evals/`: `adversarial.py` (tie-out regression set), `financebench.py` (loader
-  and EDGAR mapping), `retrieval.py` (evidence alignment and recall@k).
-- `evals/data/`: our own committed eval data (the FinanceBench-to-EDGAR map).
+  and EDGAR mapping), `retrieval.py` (evidence alignment and recall@k), `xbrl_set.py`
+  (TieOut-XBRL generator), `grading.py` (grading by code, fabricated-figure oracle, judge),
+  `stats.py` (cluster bootstrap), `harness.py` (runs: resume, caps, retries, held-out gate),
+  `report.py` (metrics and markdown). Runs live in `<cache>/evals/runs/<run_id>/`.
+- `evals/data/`: our own committed eval data: the FinanceBench-to-EDGAR map and exclusions,
+  TieOut-XBRL (`tieout_xbrl/dev.jsonl`, `test.jsonl`, `test.sha256`).
+- `evals/final-runs.jsonl`: every run of a held-out split, appended by the harness.
 - `src/tieout/cli.py`: Typer CLI: `ask`, and the same functions the MCP tools expose.
 - `tests/unit/`: fast tests against fakes and synthetic documents.
 - `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
@@ -81,6 +89,10 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - **Typing.** `mypy --strict` must pass; no `Any` leaking out of the SEC JSON parsers.
 - **Unicode in source.** Write non-ASCII characters as `\N{NAME}` escapes (`\N{EM DASH}`), so
   ruff's ambiguous-character checks stay quiet and diffs stay readable.
+- **Held-out data.** Test splits (TieOut-XBRL test, all of FinanceBench) run only as final runs
+  Diego approved, once per configuration; never tune anything on them. Never edit
+  `evals/data/tieout_xbrl/test.*` by hand: rebuild with the script, and record a rebuild that
+  changes the test file in `docs/STATE.md`.
 - **Fixtures are recorded, never hand-edited.** Change `scripts/build_fixtures.py` and rebuild.
 - **Tie-out rules are fixed.** A figure agrees within half a unit of its last digit shown,
   never a percentage tolerance; an XBRL disagreement is final (DECISIONS 020-021). Every change

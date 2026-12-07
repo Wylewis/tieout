@@ -1,0 +1,2 @@
+{"event": "started", "at": "2026-12-07T18:10:11+00:00", "run_id": "final-sonnet-test-noverify", "dataset": "tieout-xbrl", "split": "test", "model": "anthropic:claude-sonnet-5-5", "verify": false, "calc": true, "items": 400, "commit": "17a58a9"}
+{"event": "finished", "at": "2026-12-07T18:30:24+00:00", "run_id": "final-sonnet-test-noverify", "dataset": "tieout-xbrl", "split": "test", "model": "anthropic:claude-sonnet-5-5", "verify": false, "calc": true, "items": 400, "commit": "17a58a9", "graded": 400, "accuracy": 0.965, "usd": "5.4081205", "reason": null}
