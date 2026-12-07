@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from functools import cache
 from typing import TYPE_CHECKING, Any, Protocol
 
-from tieout.retrieval.dense import require_retrieval_extra
+from tieout.retrieval.dense import accelerator, release_memory, require_retrieval_extra
 
 if TYPE_CHECKING:
     import torch
@@ -28,7 +28,9 @@ _PREFIX = (
     "<|im_end|>\n<|im_start|>user\n"
 )
 _SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
-MAX_TOKENS = 4096
+# Chunks are at most ~4,000 characters (~1,100 tokens), so 2,048 tokens hold the prompt, the
+# query and any chunk whole while keeping a batch's activations small.
+MAX_TOKENS = 2048
 
 
 class Reranker(Protocol):
@@ -41,18 +43,11 @@ class Reranker(Protocol):
 @cache
 def _load(model_id: str) -> tuple[Any, Any, torch.device]:
     require_retrieval_extra()
-    import torch  # noqa: PLC0415
     from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
-    device = torch.device(
-        "cuda"
-        if torch.cuda.is_available()
-        else "mps"
-        if torch.backends.mps.is_available()
-        else "cpu"
-    )
+    device, dtype = accelerator()
     tokenizer = AutoTokenizer.from_pretrained(model_id, padding_side="left")
-    model = AutoModelForCausalLM.from_pretrained(model_id).to(device).eval()
+    model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype).to(device).eval()
     return tokenizer, model, device
 
 
@@ -90,6 +85,7 @@ class Qwen3Reranker:
             batch = tokenizer.pad(encoded, padding=True, return_tensors="pt").to(device)
             with torch.no_grad():
                 logits = model(**batch).logits[:, -1, :]
-            pair = torch.stack([logits[:, no], logits[:, yes]], dim=1)
+            pair = torch.stack([logits[:, no], logits[:, yes]], dim=1).float()
             out.extend(torch.nn.functional.log_softmax(pair, dim=1)[:, 1].exp().tolist())
+        release_memory()
         return out

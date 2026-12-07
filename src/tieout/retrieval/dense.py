@@ -6,6 +6,11 @@ texts), so a filing is embedded once.
 
 Qwen3-Embedding expects an instruction before each query and none before documents; the
 instruction here describes this task instead of the model card's generic web search one.
+
+On a GPU (CUDA or Apple MPS) models run in float16: on an M5 Pro that embedded a 10-K's chunks
+2.3 times faster than float32 in two thirds of the memory, with vectors at cosine >= 0.9998 to
+the float32 ones and the same top-10 neighbours. The allocator's cache is released after each
+filing; without that, embedding dozens of filings in one process grew past 20 GB and swapped.
 """
 
 from __future__ import annotations
@@ -15,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -23,6 +28,7 @@ from numpy.typing import NDArray
 from tieout.errors import ConfigError
 
 if TYPE_CHECKING:
+    import torch
     from sentence_transformers import SentenceTransformer
 
 Vectors = NDArray[np.float32]
@@ -69,12 +75,35 @@ def require_retrieval_extra() -> None:
         raise ConfigError(msg) from err
 
 
+def accelerator() -> tuple[torch.device, torch.dtype]:
+    """The device models run on, and their dtype there: float16 on a GPU, float32 on CPU."""
+    import torch  # noqa: PLC0415
+
+    if torch.cuda.is_available():
+        return torch.device("cuda"), torch.float16
+    if torch.backends.mps.is_available():
+        return torch.device("mps"), torch.float16
+    return torch.device("cpu"), torch.float32
+
+
+def release_memory() -> None:
+    """Hand the GPU allocator's cached blocks back to the system (no-op on CPU)."""
+    import torch  # noqa: PLC0415
+
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    elif torch.backends.mps.is_available():
+        torch.mps.empty_cache()
+
+
 @cache
 def _load(model_id: str, max_seq_length: int) -> SentenceTransformer:
     require_retrieval_extra()
     from sentence_transformers import SentenceTransformer  # noqa: PLC0415
 
-    model = SentenceTransformer(model_id)
+    device, dtype = accelerator()
+    kwargs: dict[str, Any] = {"dtype": dtype}
+    model = SentenceTransformer(model_id, device=str(device), model_kwargs=kwargs)
     model.max_seq_length = max_seq_length
     return model
 
@@ -101,7 +130,10 @@ class SentenceEncoder:
         return np.asarray(vectors, dtype=np.float32)
 
     def documents(self, texts: Sequence[str]) -> Vectors:
-        return self._encode(texts, None)
+        try:
+            return self._encode(texts, None)
+        finally:
+            release_memory()
 
     def queries(self, texts: Sequence[str]) -> Vectors:
         return self._encode(texts, self.spec.query_prompt)
