@@ -94,6 +94,10 @@ class FilingSearcher:
         )
         self.store = EmbeddingStore(cache_dir / "embeddings") if cache_dir else None
         self._indexes: OrderedDict[str, ChunkIndex] = OrderedDict()
+        # Concurrent searches (an eval run) share one GPU model: one model call at a time, and
+        # one index build at a time, so a filing is never chunked and embedded twice at once.
+        self._model_lock = anyio.Lock()
+        self._build_lock = anyio.Lock()
 
     async def chunks(self, filing_id: str) -> list[Chunk]:
         located = await self.reader.locate(filing_id)
@@ -111,25 +115,27 @@ class FilingSearcher:
 
     async def index(self, filing_id: str) -> ChunkIndex:
         key = "{}:{}".format(*parse_filing_id(filing_id))
-        if key in self._indexes:
-            self._indexes.move_to_end(key)
-            return self._indexes[key]
-        index = ChunkIndex(
-            await self.chunks(filing_id),
-            encoder=self.encoder,
-            reranker=self.reranker,
-            store=self.store,
-        )
-        self._indexes[key] = index
-        while len(self._indexes) > CACHED_INDEXES:
-            self._indexes.popitem(last=False)
-        return index
+        async with self._build_lock:
+            if key in self._indexes:
+                self._indexes.move_to_end(key)
+                return self._indexes[key]
+            index = ChunkIndex(
+                await self.chunks(filing_id),
+                encoder=self.encoder,
+                reranker=self.reranker,
+                store=self.store,
+            )
+            self._indexes[key] = index
+            while len(self._indexes) > CACHED_INDEXES:
+                self._indexes.popitem(last=False)
+            return index
 
     async def search(self, filing_id: str, query: str, k: int = 5) -> FilingSearchHits:
         index = await self.index(filing_id)
         k = max(1, min(k, MAX_HITS))
         # Embedding and reranking are CPU/GPU work: keep the event loop free meanwhile.
-        hits = await anyio.to_thread.run_sync(lambda: index.search(query, k, self.mode))
+        async with self._model_lock:
+            hits = await anyio.to_thread.run_sync(lambda: index.search(query, k, self.mode))
         located = await self.reader.locate(filing_id)
         return FilingSearchHits(
             filing_id=located.filing.filing_id,
