@@ -2,7 +2,60 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 3: retrieval and the agent (done, in review)
+## Phase 4: datasets, eval harness, baseline (in progress)
+
+Last updated: 2026-12-07.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| TieOut-XBRL | 40 companies, 8 questions each in English and Spanish (lookup, growth, margin, ratio, CAGR, change, cross-company, one to decline): dev 15 companies / 240 items, test 25 companies / 400 items. Gold from companyfacts by rules independent of `get_xbrl_fact`, in `Fraction`; test file locked by SHA-256 (decision 037) | `tests/unit/test_xbrl_set.py` (fiscal-year naming with a slipped focus, disagreeing tags, restatements, a proxy statement, gold math, the committed set and its lock); `scripts/build_xbrl_set.py --check` |
+| FinanceBench items | The 127 questions about 10-K / 10-Q filings found on EDGAR less two errata: 125 questions, 31 companies, all held out (decision 040) | `tests/integration/test_harness.py` |
+| Grading | By code at the precision asked, decreases read from the prose, within-1% apart; abstention outcomes; fabricated-figure oracle independent of the verifier; citation precision from tie-out, audited after the run when the verifier is off; FinanceBench by code or by a Haiku judge (decisions 038-040) | `tests/unit/test_grading.py` |
+| Statistics | Ratio-of-sums metrics, 95% cluster bootstrap over companies, paired differences, rule of three at 0% / 100% (decision 041) | `tests/unit/test_stats.py` (synthetic data with known answers) |
+| Harness | Resumable runs, bounded concurrency, spend cap reserved before a question starts, retries with backoff on rate limits and overloads, held-out gate and `evals/final-runs.jsonl` (decision 042); one GPU model call at a time in `search_filing` | `tests/integration/test_harness.py` (resume, retry, cap, waiting under the cap, gate, judge, the real orchestrator on recorded SEC data) |
+| CLI | `tieout eval run` (dataset, split, model, ablations, `--limit`, `--kind`, `--lang`, caps, `--final`, `--retry-errors`) and `tieout eval report` (`metrics.json`, `report.md`, `--against` for paired differences) | `tests/unit/test_cli_eval.py` |
+
+### Checks on real data (2026-12-07)
+
+- **Smoke runs on Claude Haiku 5.5, verifier off** (10 seeded dev items, 7 companies, 5 English
+  and 5 Spanish; [report](evidence/eval-smoke.md)):
+  - First run: 7 right, 2 wrong, 1 rightly declined, $0.0100. Both wrong answers were the
+    set's fault: Verizon's gold net income was the consolidated figure because its DEF 14A
+    tags that value as `NetIncomeLoss`. Generator fixed, set rebuilt before any test run (4 dev
+    and 3 test questions changed); the oracle's false "fabricated" for a rate computed from
+    other reported values fixed too.
+  - Second run, on the rebuilt set: 10 of 10 (accuracy 100.0%, 95% interval [57.1, 100.0]
+    over 7 companies), no fabricated figure among 23, every declared figure backed by its own
+    citation. $0.0089, so $0.0009 per question: 3.2 requests, 3.5 tool calls, 20,644 input
+    tokens (18,648 read from the cache), 911 output tokens; latency p50 7.7 s, p90 39.3 s.
+  - Ten items say little about accuracy; they size the runs.
+
+Test run on 2026-12-07: 588 passed, 4 live tests deselected; line + branch coverage 92%.
+
+### Pending
+
+- **Baseline** (one model, verifier off, on dev; then the test split once with `--final`):
+  waits for Diego's choice of model and budget. Measured above: about $0.0009 per question on
+  Haiku 5.5, so a dev run (240 items) is about $0.22 and a test run (400) about $0.36; Sonnet
+  5.5 is 20 times Haiku's price per token.
+- **FinanceBench runs:** none yet. Its filings are longer than XBRL lookups need, so a
+  question will cost several times a TieOut-XBRL one; the first run will be a final run with
+  its own cap.
+- **Judge validation:** 40 FinanceBench answers labeled by Diego, to report the judge's
+  agreement before its grades are used.
+
+### Known limitations
+
+- **The oracle is a lower bound.** Any value a company ever reported grounds a figure, so a
+  real number from the wrong year or line counts as not fabricated (it is graded wrong).
+- **TieOut-XBRL asks what XBRL can answer.** Annual figures and their arithmetic only; no
+  quarters, segments or text.
+- **The spend cap can be passed by one model request** per running question: a question's own
+  cap is checked after each response.
+
+## Phase 3: retrieval and the agent (done, merged)
 
 Last updated: 2026-12-07.
 

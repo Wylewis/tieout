@@ -7,10 +7,10 @@ figure in an answer is checked against SEC XBRL data or the exact filing text an
 **verified in XBRL**, **found only in text** or **unverifiable**. When it can't back the figure
 that answers the question, it abstains instead of guessing.
 
-> **Status: Phase 3 of 6 done (in review).** The SEC data layer, the exact calculator, the
-> tie-out verifier, the MCP server, retrieval within a filing and the agent work and are checked
-> on real filings; the benchmark runs come next. See [`docs/STATE.md`](docs/STATE.md) for what
-> is done and how it was checked.
+> **Status: Phase 4 of 6 in progress.** The SEC data layer, the exact calculator, the tie-out
+> verifier, the MCP server, retrieval and the agent are done; the eval datasets and harness are
+> built and smoke-tested, and the baseline runs come next. See [`docs/STATE.md`](docs/STATE.md)
+> for what is done and how it was checked.
 
 ## Ask a question
 
@@ -105,6 +105,30 @@ approve it); elsewhere:
 ```bash
 claude mcp add --transport stdio tieout -- uv run tieout-mcp
 ```
+
+## Evals
+
+Two datasets, graded by code where an answer is a number:
+
+- **TieOut-XBRL** (ours, in [`evals/data/tieout_xbrl`](evals/data/tieout_xbrl)): 320
+  questions about 40 companies, each in English and Spanish: reported values, growth,
+  margins, ratios, CAGR, changes, cross-company ratios, and one question per company to decline.
+  Exact answers are computed from SEC companyfacts by rules independent of TieOut's own XBRL
+  tool. Split by company into dev (15) and test (25); the test file is locked by hash and runs
+  only as a logged final run.
+- **FinanceBench** (125 of its 150 questions: those about a 10-K or 10-Q found on EDGAR, less
+  two known errata), downloaded at run time and never committed (CC BY-NC).
+
+```bash
+uv run tieout eval run --split dev --limit 10 --no-verify   # capped: $1 a run, $0.10 a question
+uv run tieout eval report <run_id> --against <other run_id> # paired differences
+```
+
+Metrics: accuracy, abstention (right and false), fabricated figures (an oracle independent of
+the verifier), citation precision, errors, cost and latency, by language and question kind, with
+95% intervals from a bootstrap over companies. A ten-question smoke run on Claude Haiku 5.5
+costs about $0.0009 a question ([report](docs/evidence/eval-smoke.md)); it found and fixed a
+bug in the set's gold rules before any test run.
 
 ## How it is checked
 
