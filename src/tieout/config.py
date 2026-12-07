@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tieout.errors import ConfigError
@@ -45,6 +47,35 @@ class Settings(BaseSettings):
         gt=0,
         le=10,  # SEC fair-access policy: at most 10 requests per second per user
         validation_alias=AliasChoices("TIEOUT_SEC_MAX_RPS", "sec_max_rps"),
+    )
+    retrieval_mode: Literal["bm25", "dense", "hybrid", "rerank"] = Field(
+        default="hybrid",
+        validation_alias=AliasChoices("TIEOUT_RETRIEVAL_MODE", "retrieval_mode"),
+        description="search_filing ranking. Without the retrieval extra it falls back to bm25.",
+    )
+    embedder: str = Field(
+        default="qwen3-0.6b",
+        validation_alias=AliasChoices("TIEOUT_EMBEDDER", "embedder"),
+    )
+    model: str = Field(
+        default="anthropic:claude-haiku-5-5",
+        validation_alias=AliasChoices("TIEOUT_MODEL", "model"),
+        description="provider:model for `tieout ask`: anthropic:..., ollama:..., replay:<file>.",
+    )
+    max_usd_per_question: Decimal = Field(
+        default=Decimal("0.10"),
+        gt=0,
+        validation_alias=AliasChoices("TIEOUT_MAX_USD_PER_QUESTION", "max_usd_per_question"),
+        description="A run stops once the model calls of one question cost more than this.",
+    )
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ANTHROPIC_API_KEY", "anthropic_api_key"),
+        description="Optional: without it the Anthropic client uses an `ant auth login` profile.",
+    )
+    ollama_base_url: str = Field(
+        default="http://localhost:11434/v1",
+        validation_alias=AliasChoices("OLLAMA_BASE_URL", "ollama_base_url"),
     )
 
     def require_user_agent(self) -> str:
