@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     model: str = Field(
         default="anthropic:claude-haiku-5-5",
         validation_alias=AliasChoices("TIEOUT_MODEL", "model"),
-        description="provider:model for `tieout ask`: anthropic:..., ollama:..., replay:<file>.",
+        description="provider:model: anthropic:..., ollama:..., replay:<file or folder>.",
     )
     max_usd_per_question: Decimal = Field(
         default=Decimal("0.10"),
