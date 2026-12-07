@@ -20,8 +20,9 @@ Gold values are read from SEC companyfacts with rules of their own, not with Tie
   fiscal year focus names its year, and earlier 10-Ks are counted back from it (see
   `fiscal_labels`); the question also gives the end date, so no naming convention is assumed.
 - A value is used only when every us-gaap tag TieOut's alias map lists for the metric agrees on
-  it (or one tag alone reports it), and when no filing ever reported a different value for the
-  same tag and period (restated values are left out).
+  it (or one tag alone reports it), and when no 10-K or 10-Q ever reported a different value for
+  any of those tags and the same period: a restated year is left out, never filled in from
+  another tag (Verizon's NetIncomeLoss and ProfitLoss differ by noncontrolling interests).
 - Answers are computed with `fractions.Fraction` (CAGR's cube root with 40-digit `Decimal`),
   independently of TieOut's calculator.
 
@@ -132,6 +133,7 @@ INSTANT = (
 )
 _METRICS = {m.name: m for m in METRICS}
 YEAR_DAYS = (350, 380)  # a fiscal year's length, 52/53-week years included
+PERIODIC_FORMS = ("10-K", "10-Q")  # and their amendments: the reports restatements are read from
 
 # Characters written as escapes (CLAUDE.md): Spanish accents and the inverted question mark.
 _A = "\N{LATIN SMALL LETTER A WITH ACUTE}"
@@ -346,13 +348,18 @@ def _current_values(
     reports: dict[str, date],
     labels: dict[date, int],
     dropped: Counter[str],
-) -> list[Annual]:
-    """One tag's values for the current period of each 10-K that reports it."""
+) -> tuple[list[Annual], set[int]]:
+    """One tag's values for the current period of each 10-K that reports it, and the fiscal
+    years it reported two values for (restated) in its periodic reports."""
     unit = _METRICS[metric].unit
     by_period: dict[tuple[date | None, date], set[Decimal]] = defaultdict(set)
     for e in entries:
-        by_period[(e.start, e.end)].add(e.val)
+        # 10-Ks and 10-Qs only: a proxy statement's pay-versus-performance table may tag
+        # consolidated net income as NetIncomeLoss (Verizon's DEF 14A does).
+        if e.form.startswith(PERIODIC_FORMS):
+            by_period[(e.start, e.end)].add(e.val)
     out = []
+    restated: set[int] = set()
     for e in entries:
         if reports.get(e.accn) != e.end or e.end not in labels:
             continue
@@ -360,11 +367,12 @@ def _current_values(
             continue
         if len(by_period[(e.start, e.end)]) > 1:
             dropped["restated or reported with two values"] += 1
+            restated.add(labels[e.end])
             continue
         if e.fy is not None and e.fy != labels[e.end]:
             dropped["a 10-K's own fiscal year focus differs from the count (kept)"] += 1
         out.append(Annual(metric, tag, unit, labels[e.end], e.start, e.end, e.val, e.accn))
-    return out
+    return out, restated
 
 
 def annual_values(
@@ -380,18 +388,24 @@ def annual_values(
     for metric in (*FLOW, *INSTANT):
         spec = _METRICS[metric]
         by_fy: dict[int, dict[str, Annual]] = defaultdict(dict)  # fy -> tag -> value
+        restated: set[int] = set()
         reported = False
         for tag in spec.candidates:
             concept = facts.get(tag)
             entries = concept.units.get(spec.unit, ()) if concept is not None else ()
             reported = reported or bool(entries)
-            for a in _current_values(
+            current, twice = _current_values(
                 metric, tag, entries, reports=reports, labels=labels, dropped=dropped
-            ):
+            )
+            restated |= twice
+            for a in current:
                 by_fy[a.fy].setdefault(tag, a)
         if not reported:
             absent.add(metric)
         for fy, tags in by_fy.items():
+            if fy in restated:  # never fall back to another tag of a metric that was restated
+                dropped["another tag of the metric was restated"] += 1
+                continue
             if len({a.value for a in tags.values()}) != 1:
                 dropped["tags of the metric disagree"] += 1
                 continue

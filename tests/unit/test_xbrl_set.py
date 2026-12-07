@@ -164,6 +164,38 @@ def test_a_restated_value_is_dropped() -> None:
     assert c.dropped["restated or reported with two values"] == 1
 
 
+def test_a_proxy_statement_is_no_restatement_and_tags_that_differ_still_drop_the_year() -> None:
+    """Verizon: NetIncomeLoss is attributable net income in its 10-Ks, but its DEF 14A tags
+    consolidated net income (ProfitLoss's value) as NetIncomeLoss."""
+    e = ends(1)
+    tenks = [tenk(e[0])]
+    proxy = year_fact(e[0], 17_949, tenks[0]) | {"accn": "0000000000-25-000099", "form": "DEF 14A"}
+    c = _company(
+        {
+            "us-gaap:NetIncomeLoss": {"USD": [year_fact(e[0], 17_506, tenks[0]), proxy]},
+            "us-gaap:ProfitLoss": {"USD": [year_fact(e[0], 17_949, tenks[0])]},
+        },
+        tenks,
+    )
+    assert c.get("net_income", 2024) is None
+    assert c.dropped == {"tags of the metric disagree": 1}
+
+
+def test_a_restated_tag_is_never_replaced_by_another_tag() -> None:
+    e = ends(2)
+    tenks = [tenk(x) for x in e]
+    restated = year_fact(e[0], 105, tenks[1], fy=2024) | {"accn": tenks[1].accession_number}
+    c = _company(
+        {
+            "us-gaap:NetIncomeLoss": {"USD": [year_fact(e[0], 100, tenks[0]), restated]},
+            "us-gaap:ProfitLoss": {"USD": [year_fact(e[0], 110, tenks[0])]},
+        },
+        tenks,
+    )
+    assert c.get("net_income", 2023) is None
+    assert c.dropped["another tag of the metric was restated"] == 1
+
+
 def test_a_quarter_is_not_a_fiscal_year_and_metrics_never_reported_are_absent() -> None:
     e = ends(1)
     tenks = [tenk(e[0])]
