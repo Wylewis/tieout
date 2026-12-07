@@ -199,10 +199,10 @@ async def test_a_computed_figure_is_recomputed_from_reported_inputs(rig: Rig) ->
         "2.0%",
         derivation={
             "expression": "pct_change(rev23, rev24)",
-            "inputs": {
-                "rev23": {"text": "$383,285 million", **REV23},
-                "rev24": {"text": "$391,035 million", **REV24},
-            },
+            "inputs": [
+                {"name": "rev23", "text": "$383,285 million", **REV23},
+                {"name": "rev24", "text": "$391,035 million", **REV24},
+            ],
         },
     )
     answer, _ = await rig.ask(
@@ -313,7 +313,28 @@ async def test_the_request_limit_stops_a_run_that_never_answers(rig: Rig) -> Non
     assert "UsageLimitExceeded" in answer.error
     assert answer.text == "No answer: the run stopped before finishing."
     assert answer.cost.requests == 3
+    assert answer.cost.tool_calls == 3  # one per response, counted from the messages kept
     assert answer.trace_path is not None
+
+
+async def test_a_submission_that_never_validates_stops_the_run(rig: Rig) -> None:
+    # A derivation's inputs as a mapping without names inside a list: what a small local model
+    # sent three times before the inputs became a named list.
+    bad = call(
+        "submit_answer",
+        answer="Revenue grew {f1}.",
+        figures=[
+            {
+                "id": "f1",
+                "text": "6.4%",
+                "derivation": {"expression": "pct_change(a, b)", "inputs": [{"text": "$1"}]},
+            }
+        ],
+    )
+    answer, _ = await rig.ask(QUESTION, LOOKUP, [bad])
+    assert answer.error is not None
+    assert "Exceeded maximum output retries" in answer.error
+    assert (answer.cost.requests, answer.cost.tool_calls) == (4, 1)
 
 
 async def test_the_trace_records_every_step_and_replays(rig: Rig, tmp_path: Path) -> None:

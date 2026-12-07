@@ -28,9 +28,9 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from tieout.calc.engine import CalcError, calculate
 from tieout.errors import NotFoundError, SecNotFoundError
@@ -123,13 +123,36 @@ class Figure(BaseModel):
     )
 
 
+class DerivationInput(Figure):
+    name: str = Field(
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
+        description="The name this input has in the expression: 'rev23'.",
+    )
+
+
 class Derivation(BaseModel):
+    """A computed figure's calculation. Inputs are a list, not a mapping of names to figures:
+    a list of objects is a JSON Schema every model and provider writes reliably (DECISIONS 036).
+    A mapping `{name: figure}` is still accepted."""
+
     expression: str = Field(
         description="calculate() expression over the input names, e.g. 'pct_change(rev23, rev24)'."
     )
-    inputs: dict[str, Figure] = Field(
-        description="Each name in the expression, as a figure to tie out (not derived itself)."
+    inputs: list[DerivationInput] = Field(
+        description="Each name in the expression, once, as a figure to tie out (not derived "
+        "itself): [{name: 'rev23', text: '$383,285 million', entity: 'AAPL', concept: "
+        "'revenue', period: 'FY2023'}, ...]."
     )
+
+    @field_validator("inputs", mode="before")
+    @classmethod
+    def _mapping_to_list(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        return [
+            {**(fig.model_dump() if isinstance(fig, BaseModel) else fig), "name": name}
+            for name, fig in value.items()
+        ]
 
 
 class Claim(Figure):
@@ -754,7 +777,12 @@ class TieOutChecker:
         inputs: dict[str, TieOutResult] = {}
         if not d.inputs or len(d.inputs) > MAX_INPUTS:
             return invalid(f"a derivation needs 1 to {MAX_INPUTS} inputs, got {len(d.inputs)}")
-        for name, fig in d.inputs.items():
+        names = [fig.name for fig in d.inputs]
+        if len(set(names)) < len(names):
+            repeated = sorted({n for n in names if names.count(n) > 1})
+            return invalid(f"each input name once; repeated: {', '.join(repeated)}")
+        for fig in d.inputs:
+            name = fig.name
             try:
                 iq = parse_quantity(fig.text, claim.lang)
             except QuantityError as err:

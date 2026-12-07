@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from tests.helpers import FakeSec, submissions
 from tests.unit.filing_docs import eight_k, press_release, ten_k
@@ -205,7 +206,9 @@ def _growth(
         "a": Figure(text="$383.3 billion", **REV23),
         "b": Figure(text="$391.0 billion", **REV24),
     }
-    return Claim(text=text, derivation=Derivation(expression=expression, inputs=figures))
+    # The mapping form, {name: figure}, still accepted and turned into the named list.
+    derivation = Derivation.model_validate({"expression": expression, "inputs": figures})
+    return Claim(text=text, derivation=derivation)
 
 
 async def test_derived_figure_is_recomputed_from_reported_values(checker: TieOutChecker) -> None:
@@ -261,8 +264,43 @@ async def test_unbacked_inputs_sink_the_figure(
 async def test_bad_derivations(checker: TieOutChecker) -> None:
     assert (await checker.check(_growth("2.0%", "a +* b"))).reason == "invalid_claim"
     assert (await checker.check(_growth("2.0%", "a + c"))).reason == "invalid_claim"
-    empty = Claim(text="2.0%", derivation=Derivation(expression="1", inputs={}))
+    empty = Claim(text="2.0%", derivation=Derivation(expression="1", inputs=[]))
     assert (await checker.check(empty)).reason == "invalid_claim"
+    twice = Derivation.model_validate(
+        {
+            "expression": "pct_change(a, b)",
+            "inputs": [
+                {"name": "a", "text": "$383.3 billion", **REV23},
+                {"name": "a", "text": "$391.0 billion", **REV24},
+            ],
+        }
+    )
+    result = await checker.check(Claim(text="2.0%", derivation=twice))
+    assert (result.reason, result.message) == ("invalid_claim", "each input name once; repeated: a")
+
+
+def test_derivation_inputs_are_a_named_list_and_a_mapping_is_accepted() -> None:
+    listed = Derivation.model_validate(
+        {
+            "expression": "pct_change(a, b)",
+            "inputs": [
+                {"name": "a", "text": "$383.3 billion", **REV23},
+                {"name": "b", "text": "$391.0 billion", **REV24},
+            ],
+        }
+    )
+    mapped = Derivation(
+        expression="pct_change(a, b)",
+        inputs={  # type: ignore[arg-type]  # the mapping form, converted on validation
+            "a": Figure(text="$383.3 billion", **REV23),
+            "b": {"text": "$391.0 billion", **REV24},
+        },
+    )
+    assert listed == mapped
+    schema = Derivation.model_json_schema()
+    assert schema["properties"]["inputs"]["type"] == "array"
+    with pytest.raises(ValidationError):
+        Derivation.model_validate({"expression": "a", "inputs": [{"text": "$1"}]})  # no name
 
 
 async def test_results_serialize_for_tools(checker: TieOutChecker) -> None:

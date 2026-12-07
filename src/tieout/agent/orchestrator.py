@@ -22,7 +22,7 @@ from pathlib import Path
 
 from pydantic_ai import Agent, capture_run_messages
 from pydantic_ai.exceptions import AgentRunError
-from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.output import ToolOutput
 from pydantic_ai.usage import RunUsage, UsageLimits
 
@@ -46,6 +46,7 @@ SUBMIT_DESCRIPTION = (
     "declared with its source. Call it once, when done."
 )
 MAX_REQUESTS = 25
+SUBMIT_TOOL = "submit_answer"
 MAX_INPUT_TOKENS_PER_REQUEST = 100_000  # above this, some models bill the whole prompt higher
 
 
@@ -82,9 +83,7 @@ class Orchestrator:
         self.options = options or AskOptions()
         self.agent: Agent[AgentDeps, DraftAnswer] = Agent(
             backend.model,
-            output_type=ToolOutput(
-                DraftAnswer, name="submit_answer", description=SUBMIT_DESCRIPTION
-            ),
+            output_type=ToolOutput(DraftAnswer, name=SUBMIT_TOOL, description=SUBMIT_DESCRIPTION),
             instructions=instructions(calc=self.options.calc),
             deps_type=AgentDeps,
             tools=build_tools(calc=self.options.calc),
@@ -175,7 +174,7 @@ class Orchestrator:
         else:
             answer.error = error
             answer.text = STOPPED[lang]
-        answer.cost = self._cost(messages, usage)
+        answer.cost = self._cost(messages)
         answer.seconds = round(time.perf_counter() - started, 2)
         tracer.add(
             "answer",
@@ -205,7 +204,7 @@ class Orchestrator:
         undeclared = report.undeclared if self.options.verify else []
         answer.text = render_body(draft, report.checks, undeclared, lang)
 
-    def _cost(self, messages: list[ModelMessage], usage: RunUsage | None) -> RunCost:
+    def _cost(self, messages: list[ModelMessage]) -> RunCost:
         responses = [m for m in messages if isinstance(m, ModelResponse)]
         prices = [response_usd(r) for r in responses]
         usd: Decimal | None
@@ -221,6 +220,11 @@ class Orchestrator:
             cache_read_tokens=sum(r.usage.cache_read_tokens for r in responses),
             cache_write_tokens=sum(r.usage.cache_write_tokens for r in responses),
             output_tokens=sum(r.usage.output_tokens for r in responses),
-            tool_calls=usage.tool_calls if usage is not None else 0,
+            # Counted from the messages, which a failed run keeps too (its usage is lost).
+            tool_calls=sum(
+                isinstance(p, ToolCallPart) and p.tool_name != SUBMIT_TOOL
+                for r in responses
+                for p in r.parts
+            ),
             usd=usd,
         )

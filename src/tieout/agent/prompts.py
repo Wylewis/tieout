@@ -37,7 +37,8 @@ How to answer: call submit_answer once, with
   - filing_id (and item) of the filing whose text or tables print it, when quoted from a
     filing;
   - derivation when you computed it: the expression (pct_change(a, b), (a - b) / b * 100 ...)
-    and each input as a figure with its own source;
+    and a list of its inputs, each a figure with its name in the expression and its own
+    source;
   - key=true on the figure(s) that directly answer the question.
 - abstain=true, with abstain_reason, when the filings do not give you the figure the question
   asks for. A wrong figure is worse than no figure.
