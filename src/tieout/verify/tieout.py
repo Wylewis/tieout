@@ -46,10 +46,18 @@ from tieout.xbrl.facts import (
     ReportedValue,
     XbrlFactResult,
     get_xbrl_fact,
+    is_instant_concept,
     is_periodic,
     normalize_unit,
 )
-from tieout.xbrl.periods import FiscalCalendar
+from tieout.xbrl.periods import (
+    ANNUAL_DAYS,
+    QUARTER_DAYS,
+    FiscalCalendar,
+    PeriodKind,
+    PeriodQuery,
+    parse_period,
+)
 
 Status = Literal["verified_xbrl", "found_in_text", "unverifiable"]
 Reason = Literal[
@@ -242,6 +250,26 @@ def _period_text(fact: Fact, cal: FiscalCalendar) -> str:
         return dates
     fy, fp = label
     return f"{'' if fp == 'FY' else fp + ' '}FY{fy} ({dates})"
+
+
+def period_shape(start: date | None, end: date) -> str:
+    """'instant', 'annual', 'quarter', or months for other spans (6- and 9-month YTD)."""
+    if start is None:
+        return "instant"
+    days = (end - start).days + 1
+    if days in ANNUAL_DAYS:
+        return "annual"
+    if days in QUARTER_DAYS:
+        return "quarter"
+    return f"{(days * 10 + 152) // 304} months"  # nearest whole month of 30.4 days
+
+
+def _query_shape(query: PeriodQuery, instant: bool) -> str:
+    if instant or query.kind is PeriodKind.INSTANT:
+        return "instant"
+    if query.kind is PeriodKind.RANGE and query.end is not None:
+        return period_shape(query.start, query.end)
+    return "annual" if query.kind is PeriodKind.FISCAL_YEAR else "quarter"
 
 
 def _as_fact(rv: ReportedValue) -> Fact:
@@ -543,8 +571,12 @@ class TieOutChecker:
     async def _missing(
         self, company: Company, concept: str, fact: XbrlFactResult, q: Quantity, cal: FiscalCalendar
     ) -> TieOutResult:
-        """No value for the period: does the figure belong to another one?"""
-        other = await self._other_periods(company.cik, concept, q, cal, exclude=None)
+        """No value for the period: does the figure belong to another one of the same shape?"""
+        facts = await self.api.company_facts(company.cik)
+        present = [c for c in map(facts.get, resolve_concepts(concept)[0]) if c is not None]
+        instant = any(is_instant_concept(c) for c in present)
+        shape = _query_shape(parse_period(fact.requested_period), instant)
+        other = await self._other_periods(company.cik, concept, q, cal, shape=shape, exclude=None)
         if other:
             return _verdict(
                 q,
@@ -594,7 +626,10 @@ class TieOutChecker:
                 ],
             )
         exclude = (c.primary.start, c.primary.end)
-        other = await self._other_periods(c.company.cik, c.concept, c.q, c.cal, exclude=exclude)
+        shape = period_shape(*exclude)
+        other = await self._other_periods(
+            c.company.cik, c.concept, c.q, c.cal, shape=shape, exclude=exclude
+        )
         if other:
             return _verdict(
                 c.q,
@@ -614,9 +649,11 @@ class TieOutChecker:
         q: Quantity,
         cal: FiscalCalendar,
         *,
+        shape: str,
         exclude: tuple[date | None, date] | None,
     ) -> list[Evidence]:
-        """Values of the same concept, for other periods, that agree with the figure."""
+        """Values of the same concept, for other periods of the same shape (annual for annual,
+        quarter for quarter, instant for instant), that agree with the figure."""
         facts = await self.api.company_facts(cik)
         best: dict[tuple[date | None, date], ReportedValue] = {}
         for qname in resolve_concepts(concept)[0]:
@@ -629,6 +666,8 @@ class TieOutChecker:
                 for f in unit_facts:
                     key = (f.start, f.end)
                     if key == exclude or abs(value - f.val) > half:
+                        continue
+                    if period_shape(f.start, f.end) != shape:
                         continue
                     current = best.get(key)
                     rank = (is_periodic(f.form), f.filed)

@@ -8,6 +8,7 @@ reported. The 10-K document (tests/unit/filing_docs.py) prints the same figures.
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ from tieout.verify.tieout import (
     TieOutChecker,
     TieOutResult,
     in_fact_unit,
+    period_shape,
     table_figures,
     units_agree,
 )
@@ -96,6 +98,9 @@ CASES: list[tuple[str, dict[str, Any], str, str]] = [
     ("$391.0 billion", REV23, U, "period_mismatch"),  # wrong year
     ("$391.0 billion", FY2030, U, "period_mismatch"),
     ("$100 billion", FY2030, U, "no_evidence"),
+    # Q1 FY2025's revenue: a quarter's value is no other year's, so not a period mismatch
+    ("$124.3 billion", REV24, U, "contradicted"),
+    ("$124.3 billion", FY2030, U, "no_evidence"),
     ("12.5%", REV24, U, "unit_mismatch"),
     ("6.08 shares", EPS24, U, "unit_mismatch"),
     # the filing text, when there is no XBRL value to compare with
@@ -300,3 +305,17 @@ def test_table_figures_apply_scale_except_per_share_rows() -> None:
     assert (Decimal(6_080_000), "number") not in figures
     assert (Decimal("46.2"), "percent") in figures
     assert all(value != 0 for value, _ in figures)  # dashes are not figures
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "shape"),
+    [
+        (None, date(2024, 9, 28), "instant"),
+        (date(2023, 10, 1), date(2024, 9, 28), "annual"),
+        (date(2024, 9, 29), date(2024, 12, 28), "quarter"),
+        (date(2024, 9, 29), date(2025, 3, 29), "6 months"),
+        (date(2024, 9, 29), date(2025, 6, 28), "9 months"),
+    ],
+)
+def test_period_shape(start: date | None, end: date, shape: str) -> None:
+    assert period_shape(start, end) == shape
