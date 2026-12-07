@@ -12,9 +12,10 @@ right (Apple ends in September; Walmart's "fiscal 2025" ended in January 2025).
 from __future__ import annotations
 
 import re
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from enum import StrEnum
+from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict
 
@@ -126,6 +127,9 @@ def _is_full_length(fact: Fact, fp: str) -> bool:
 
 
 class FiscalCalendar:
+    _cache: ClassVar[OrderedDict[int, tuple[CompanyFacts, FiscalCalendar]]] = OrderedDict()
+    CACHE_SIZE: ClassVar[int] = 64  # companies; EdgarApi keeps one CompanyFacts object per company
+
     def __init__(self, periods: dict[tuple[int, str], FiscalPeriod]) -> None:
         self._periods = periods
         self._by_end: dict[date, list[FiscalPeriod]] = defaultdict(list)
@@ -150,6 +154,23 @@ class FiscalCalendar:
                 # A 3-month period ending on the fiscal year end is Q4.
                 return p.fiscal_year, "Q4" if p.fiscal_period == "FY" else p.fiscal_period
         return None
+
+    @classmethod
+    def of(cls, facts: CompanyFacts) -> FiscalCalendar:
+        """The calendar of `facts`, built once per CompanyFacts object.
+
+        Building it reads every fact (hundreds of thousands for a large filer), and every
+        lookup needs it. Keyed by identity: the cache holds the object, so ids are not reused.
+        """
+        hit = cls._cache.get(id(facts))
+        if hit is not None and hit[0] is facts:
+            cls._cache.move_to_end(id(facts))
+            return hit[1]
+        calendar = cls.from_facts(facts)
+        cls._cache[id(facts)] = (facts, calendar)
+        if len(cls._cache) > cls.CACHE_SIZE:
+            cls._cache.popitem(last=False)
+        return calendar
 
     @classmethod
     def from_facts(cls, facts: CompanyFacts) -> FiscalCalendar:

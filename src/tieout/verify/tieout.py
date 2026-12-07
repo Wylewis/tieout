@@ -412,7 +412,6 @@ class TieOutChecker:
     def __init__(self, api: EdgarApi, reader: SectionReader | None = None) -> None:
         self.api = api
         self.reader = reader or SectionReader(api)
-        self._calendars: dict[int, FiscalCalendar] = {}
         self._printed: dict[tuple[str, str | None], list[PrintedFigure]] = {}
 
     async def check(self, claim: Claim) -> TieOutResult:
@@ -473,9 +472,7 @@ class TieOutChecker:
         raise NotFoundError(msg)
 
     async def _calendar(self, cik: int) -> FiscalCalendar:
-        if cik not in self._calendars:
-            self._calendars[cik] = FiscalCalendar.from_facts(await self.api.company_facts(cik))
-        return self._calendars[cik]
+        return FiscalCalendar.of(await self.api.company_facts(cik))
 
     def _fact_evidence(self, cik: int, rv: ReportedValue, cal: FiscalCalendar) -> Evidence:
         taxonomy, tag = rv.concept.split(":", 1)

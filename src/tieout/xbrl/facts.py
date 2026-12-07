@@ -186,7 +186,7 @@ async def get_xbrl_fact(
 ) -> XbrlFactResult:
     company = await api.resolve(ticker)
     facts = await api.company_facts(company.cik)
-    cal = FiscalCalendar.from_facts(facts)
+    cal = FiscalCalendar.of(facts)
     query = parse_period(period)
     candidates, default_unit = resolve_concepts(concept)
     only_accn = parse_filing_id(filing_id)[1] if filing_id else None

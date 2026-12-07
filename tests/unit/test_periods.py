@@ -98,3 +98,9 @@ def test_labels_facts_by_dates_not_by_filing_fy() -> None:
         {"end": "2020-01-01", "val": 1, "accn": "x", "form": "10-K", "filed": "2020-02-01"}
     )
     assert cal.label(unknown) is None
+
+
+def test_calendar_is_built_once_per_facts_object() -> None:
+    facts = parse_company_facts(AAPL)
+    assert FiscalCalendar.of(facts) is FiscalCalendar.of(facts)
+    assert FiscalCalendar.of(parse_company_facts(AAPL)) is not FiscalCalendar.of(facts)
