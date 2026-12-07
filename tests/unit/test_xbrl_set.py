@@ -196,6 +196,47 @@ def test_a_restated_tag_is_never_replaced_by_another_tag() -> None:
     assert c.dropped["another tag of the metric was restated"] == 1
 
 
+def test_a_tag_seen_only_in_a_later_report_still_drops_the_year() -> None:
+    """A tag that reports a year only as the prior-year column of a later 10-K still counts
+    (Chevron did so for cash and cash equivalents at 2021-12-31): a different value drops it."""
+    e = ends(2)
+    tenks = [tenk(x) for x in e]
+    comparative = year_fact(e[0], 95, tenks[1], fy=2024)  # 2023's value, in the 2024 10-K
+    c = _company(
+        {
+            "us-gaap:NetIncomeLoss": {
+                "USD": [
+                    year_fact(x, 100 + k, f) for k, (x, f) in enumerate(zip(e, tenks, strict=True))
+                ]
+            },
+            "us-gaap:ProfitLoss": {"USD": [comparative, year_fact(e[1], 101, tenks[1])]},
+        },
+        tenks,
+    )
+    assert c.get("net_income", 2023) is None
+    assert c.dropped == {"another tag reported another value for the period": 1}
+    kept = c.get("net_income", 2024)
+    assert kept is not None
+    assert kept.value == Decimal(101)  # both tags agree on 2024
+
+
+def test_a_metric_takes_only_tags_of_the_same_quantity() -> None:
+    """Cash and cash equivalents is not cash alone, nor the total with restricted cash."""
+    e = ends(1)
+    tenks = [tenk(e[0])]
+    c = _company(
+        {
+            "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents": {
+                "USD": [year_fact(e[0], 7_285, tenks[0], instant=True)]
+            },
+            "us-gaap:Cash": {"USD": [year_fact(e[0], 359, tenks[0], instant=True)]},
+        },
+        tenks,
+    )
+    assert c.get("cash", 2024) is None
+    assert "cash" in c.absent
+
+
 def test_a_quarter_is_not_a_fiscal_year_and_metrics_never_reported_are_absent() -> None:
     e = ends(1)
     tenks = [tenk(e[0])]

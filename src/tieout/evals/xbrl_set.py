@@ -340,6 +340,20 @@ def fiscal_labels(facts: CompanyFacts, tenks: Sequence[Filing]) -> dict[date, in
     return {end: anchor - k for k, end in enumerate(run)}
 
 
+Period = tuple[date | None, date]  # (start, end); start is None for an instant
+
+
+def _periodic_values(entries: Sequence[Fact]) -> dict[Period, set[Decimal]]:
+    """Every value one tag was reported with, by period, in 10-Ks and 10-Qs (amendments too)."""
+    by_period: dict[Period, set[Decimal]] = defaultdict(set)
+    for e in entries:
+        # 10-Ks and 10-Qs only: a proxy statement's pay-versus-performance table may tag
+        # consolidated net income as NetIncomeLoss (Verizon's DEF 14A does).
+        if e.form.startswith(PERIODIC_FORMS):
+            by_period[(e.start, e.end)].add(e.val)
+    return by_period
+
+
 def _current_values(
     metric: str,
     tag: str,
@@ -352,12 +366,7 @@ def _current_values(
     """One tag's values for the current period of each 10-K that reports it, and the fiscal
     years it reported two values for (restated) in its periodic reports."""
     unit = _METRICS[metric].unit
-    by_period: dict[tuple[date | None, date], set[Decimal]] = defaultdict(set)
-    for e in entries:
-        # 10-Ks and 10-Qs only: a proxy statement's pay-versus-performance table may tag
-        # consolidated net income as NetIncomeLoss (Verizon's DEF 14A does).
-        if e.form.startswith(PERIODIC_FORMS):
-            by_period[(e.start, e.end)].add(e.val)
+    by_period = _periodic_values(entries)
     out = []
     restated: set[int] = set()
     for e in entries:
@@ -389,6 +398,7 @@ def annual_values(
         spec = _METRICS[metric]
         by_fy: dict[int, dict[str, Annual]] = defaultdict(dict)  # fy -> tag -> value
         restated: set[int] = set()
+        seen: dict[Period, set[Decimal]] = defaultdict(set)  # every tag, every periodic report
         reported = False
         for tag in spec.candidates:
             concept = facts.get(tag)
@@ -400,6 +410,8 @@ def annual_values(
             restated |= twice
             for a in current:
                 by_fy[a.fy].setdefault(tag, a)
+            for period, vals in _periodic_values(entries).items():
+                seen[period] |= vals
         if not reported:
             absent.add(metric)
         for fy, tags in by_fy.items():
@@ -409,7 +421,13 @@ def annual_values(
             if len({a.value for a in tags.values()}) != 1:
                 dropped["tags of the metric disagree"] += 1
                 continue
-            values[(metric, fy)] = tags[next(t for t in spec.candidates if t in tags)]
+            chosen = tags[next(t for t in spec.candidates if t in tags)]
+            # A tag may report the period only as a prior-year column of a later report
+            # (Chevron's CashAndCashEquivalentsAtCarryingValue for 2021-12-31).
+            if len(seen[(chosen.start, chosen.end)]) != 1:
+                dropped["another tag reported another value for the period"] += 1
+                continue
+            values[(metric, fy)] = chosen
 
     year_ends = {fy: end for end, fy in labels.items()}
     return CompanyData(ticker, name, values, year_ends, absent, dropped)
