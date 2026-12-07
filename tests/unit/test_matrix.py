@@ -1,0 +1,135 @@
+"""The ablation matrix and its Pareto plot, on synthetic runs whose answers are known."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.unit.test_report import config, result
+from tieout.errors import ConfigError
+from tieout.evals.harness import ItemResult, RunConfig
+from tieout.evals.matrix import (
+    Matrix,
+    build_matrix,
+    config_name,
+    excluding,
+    matrix_markdown,
+    model_name,
+)
+
+HAIKU, SONNET, QWEN = (
+    "anthropic:claude-haiku-5-5",
+    "anthropic:claude-sonnet-5-5",
+    "ollama:qwen3.5:9b",
+)
+IDS = [f"q{n}-en" for n in range(10)]
+Run = tuple[RunConfig, dict[str, ItemResult]]
+
+
+def run(model: str, right: int, usd: str, *, verify: bool = True, calc: bool = True) -> Run:
+    """`right` of the ten items answered right, each costing `usd`."""
+    rows = [
+        result(
+            i,
+            "right" if n < right else "wrong",
+            cluster=f"C{n % 5}",
+            usd=usd,
+            fabricated=0 if n < right else 1,
+            readable=1,
+            figures=1,
+            backed=1,
+        )
+        for n, i in enumerate(IDS)
+    ]
+    run_id = f"{model_name(model)}-{config_name(verify, calc)}"
+    cfg = config(IDS, run_id).model_copy(update={"model": model, "verify": verify, "calc": calc})
+    return cfg, {r.id: r for r in rows}
+
+
+RUNS = [
+    run(HAIKU, 9, "0.001"),
+    run(HAIKU, 6, "0.0009", verify=False),
+    run(HAIKU, 8, "0.0008", calc=False),
+    run(SONNET, 10, "0.013"),
+    run(SONNET, 9, "0.012", verify=False),
+    run(QWEN, 5, "0"),
+]
+
+
+@pytest.fixture(scope="module")
+def matrix() -> Matrix:
+    return build_matrix(RUNS)
+
+
+def test_each_full_run_is_paired_with_its_ablations(matrix: Matrix) -> None:
+    effects = {(a.model, a.part): a.effect for a in matrix.ablations}
+    assert set(effects) == {(HAIKU, "verifier"), (HAIKU, "calculator"), (SONNET, "verifier")}
+    verifier = effects[(HAIKU, "verifier")]
+    assert verifier.items == 10
+    assert verifier.accuracy is not None
+    assert verifier.accuracy.value == pytest.approx(0.3)  # 9 right with it, 6 without
+    assert verifier.answers_fabricating is not None
+    assert verifier.answers_fabricating.value == pytest.approx(-0.3)
+
+
+def test_the_frontier_holds_the_runs_no_other_beats_on_cost_and_accuracy(matrix: Matrix) -> None:
+    on = {r.label for r in matrix.rows if r.pareto}
+    # qwen: cheapest; Haiku no calculator: cheaper than full Haiku, better than qwen; Haiku
+    # full: better than both; Sonnet full: the most accurate. Haiku without the verifier costs
+    # more than Haiku without the calculator and is less accurate.
+    assert on == {
+        "qwen3.5:9b (local), full",
+        "Haiku 5.5, no calculator",
+        "Haiku 5.5, full",
+        "Sonnet 5.5, full",
+    }
+
+
+def test_the_markdown_has_every_configuration_and_each_ablation(matrix: Matrix) -> None:
+    text = matrix_markdown(matrix)
+    assert text.count("| Haiku 5.5, ") == 3
+    assert "| Haiku 5.5: verifier | 10 | +30.0 pp" in text
+    assert "| qwen3.5:9b (local), full |" in text
+    assert "$0.0000" in text
+
+
+def test_runs_over_other_items_are_refused() -> None:
+    cfg, results = RUNS[1]
+    other = (cfg.model_copy(update={"data": "another-version"}), results)
+    with pytest.raises(ConfigError, match="same items"):
+        build_matrix([RUNS[0], other])
+
+
+def test_the_pareto_plot_is_written_light_and_dark(matrix: Matrix, tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    from tieout.evals.pareto import plot_pareto  # noqa: PLC0415 - plots extra
+
+    written = plot_pareto(matrix, tmp_path / "pareto")
+    assert sorted(p.name for p in written) == [
+        "pareto-dark.png",
+        "pareto-dark.svg",
+        "pareto-light.png",
+        "pareto-light.svg",
+    ]
+    svg = (tmp_path / "pareto-light.svg").read_text(encoding="utf-8")
+    assert "Haiku 5.5" in svg
+    assert "Pareto frontier" in svg
+
+
+def test_model_names() -> None:
+    assert model_name(HAIKU) == "Haiku 5.5"
+    assert model_name(QWEN) == "qwen3.5:9b (local)"
+    assert model_name("replay:runs") == "replay:runs"
+
+
+def test_a_company_is_left_out_of_every_run() -> None:
+    # q1 is a cross-company question that also asks about C0; q0 and q5 are C0's own
+    kept = excluding(RUNS, ["c0"], {"q1-en": ["C1", "C0"]})
+    for cfg, results in kept:
+        assert cfg.item_ids == [i for i in IDS if i not in {"q0-en", "q1-en", "q5-en"}]
+        assert set(results) == set(cfg.item_ids)
+    m = build_matrix(kept, ["c0"])
+    assert m.items == 7
+    assert m.companies_excluded == ["C0"]
+    assert "## tieout-xbrl dev, without C0: 6 configurations, 7 items each" in matrix_markdown(m)

@@ -12,6 +12,7 @@ Current state: `docs/STATE.md`. Why things are the way they are: `docs/DECISIONS
 ```bash
 uv sync                                  # install (dev group included)
 uv sync --extra agent --extra retrieval  # + pydantic-ai; + torch and sentence-transformers
+uv sync --extra plots                    # + matplotlib, for the Pareto plot
 uv run pytest                            # offline tests; live SEC tests are deselected
 uv run pytest -m live                    # real SEC calls; needs SEC_USER_AGENT in .env
 uv run ruff check && uv run ruff format --check
@@ -23,8 +24,10 @@ uv run tieout fact AAPL revenue FY2024   # CLI: filings | fact | frame | section
 uv run tieout-mcp                        # the MCP server on stdio (what .mcp.json starts)
 uv run tieout eval run --split dev --limit 10 --no-verify  # graded eval run; caps: $1 run, $0.10/q
 uv run tieout eval report <run_id> [--against <run_id>]    # metrics, 95% intervals, paired deltas
+uv run tieout eval matrix <run_id>... --out <file> --plot <stem>  # ablation table, Pareto plot
 uv run python scripts/build_xbrl_set.py --check  # rebuild TieOut-XBRL in memory, compare (needs .env)
 uv run python scripts/build_fixtures.py  # re-record tests/fixtures/sec (needs .env)
+uv run python scripts/build_eval_smoke.py --run <run_id>  # re-record the CI eval smoke (needs .env)
 uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adversarial.md
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
 uv run python scripts/build_financebench_map.py  # rewrite evals/data/financebench_filings.csv
@@ -51,7 +54,9 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
   and EDGAR mapping), `retrieval.py` (evidence alignment and recall@k), `xbrl_set.py`
   (TieOut-XBRL generator), `grading.py` (grading by code, fabricated-figure oracle, judge),
   `stats.py` (cluster bootstrap), `harness.py` (runs: resume, caps, retries, held-out gate),
-  `report.py` (metrics and markdown). Runs live in `<cache>/evals/runs/<run_id>/`.
+  `report.py` (metrics and markdown), `matrix.py` (ablation matrix, paired effects, Pareto
+  frontier), `pareto.py` (the plot, light and dark; plots extra). Runs live in
+  `<cache>/evals/runs/<run_id>/`.
 - `evals/data/`: our own committed eval data: the FinanceBench-to-EDGAR map and exclusions,
   TieOut-XBRL (`tieout_xbrl/dev.jsonl`, `test.jsonl`, `test.sha256`).
 - `evals/final-runs.jsonl`: every run of a held-out split, appended by the harness.
@@ -60,6 +65,8 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - `tests/integration/`: the tools on recorded SEC responses (`tests/fixtures/sec`, cache
   layout, read offline). Only recorded scenarios exist: a new one needs a fixture rebuild.
 - `tests/live/`: a few real SEC calls, deselected by default.
+- `tests/fixtures/eval-smoke/`: the CI eval smoke: ten recorded dev answers (`traces/`, replayed
+  with `replay:<folder>`), the SEC responses they need (`sec/`) and their grades.
 - `scripts/`: dev-time tools (fixture builder, edgartools cross-check, adversarial report).
 - `.mcp.json`: registers `tieout-mcp` for Claude Code in this project.
 - `docs/evidence/`: generated reports that back claims in `docs/STATE.md`.

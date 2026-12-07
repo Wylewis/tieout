@@ -11,7 +11,8 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import TYPE_CHECKING, Annotated
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, cast
 
 import typer
 from pydantic import BaseModel
@@ -518,3 +519,59 @@ def eval_report(
         typer.echo(text)
     if other is not None:
         typer.echo(comparison_markdown(compare(other[1], results, (other[0].run_id, run_id))))
+
+
+@eval_app.command("matrix")
+def eval_matrix(
+    run_ids: Annotated[
+        list[str], typer.Argument(help="Runs of one split, under <cache>/evals/runs.")
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help="Also write the markdown here (docs/evidence/...).")
+    ] = None,
+    plot: Annotated[
+        Path | None,
+        typer.Option(help="Write the Pareto plot as <plot>-light/-dark .svg and .png."),
+    ] = None,
+    exclude: Annotated[
+        list[str] | None,
+        typer.Option(help="Leave out every question about this company (ticker; repeat)."),
+    ] = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Runs side by side: metrics, paired ablation effects, the Pareto frontier."""
+    try:
+        from tieout.evals import harness as h  # noqa: PLC0415 - agent extra
+        from tieout.evals.matrix import build_matrix, excluding, matrix_markdown  # noqa: PLC0415
+    except ImportError:
+        typer.secho("error: `eval` needs the agent extra: uv sync --extra agent", err=True)
+        raise typer.Exit(1) from None
+    root = h.runs_dir(get_settings().cache_dir)
+    try:
+        runs = [(h.read_config(root / r), h.read_results(root / r)) for r in run_ids]
+        if exclude:
+            tickers: dict[str, list[str]] = {}
+            if runs and runs[0][0].dataset == "tieout-xbrl":
+                from tieout.evals.xbrl_set import Split, read_items  # noqa: PLC0415
+
+                split = cast("Split", runs[0][0].split)  # dev or test: the harness wrote it
+                tickers = {i.id: i.tickers for i in read_items(split)}
+            build_matrix(runs)  # refuses runs over different items before any are dropped
+            runs = excluding(runs, exclude, tickers)
+        matrix = build_matrix(runs, exclude or ())
+    except TieOutError as err:
+        typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
+        raise typer.Exit(1) from None
+    text = matrix_markdown(matrix)
+    typer.echo(matrix.model_dump_json(indent=2) if as_json else text)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+    if plot is not None:
+        try:
+            from tieout.evals.pareto import plot_pareto  # noqa: PLC0415 - plots extra
+        except ImportError:
+            typer.secho("error: --plot needs the plots extra: uv sync --extra plots", err=True)
+            raise typer.Exit(1) from None
+        for path in plot_pareto(matrix, plot):
+            typer.echo(f"wrote {path}")

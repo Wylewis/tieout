@@ -8,12 +8,14 @@ in the gold's unit. A decrease written as a positive number next to a word such 
 counts as negative. `close` records the looser test of 1%.
 
 A figure is *fabricated* when it matches, at the precision it is written, no value the
-question's companies ever reported in XBRL (any concept, period or unit), nor the gold answer,
-its inputs, or a difference, ratio or percentage change between two of those inputs or between
-two amounts the answer states (or cites as inputs) that are themselves reported values. A
-growth rate computed right from the wrong year's values is wrong, but not fabricated. The test
-is lenient (any reported value grounds a figure), so the rate is a lower bound. It uses no part
-of TieOut's verifier or calculator.
+question's companies ever reported in XBRL (any concept, period or unit), no number printed in
+a filing of theirs that the answer cites, nor the gold answer, its inputs, or a difference,
+ratio or percentage change between two of those inputs or between two amounts the answer
+states (or cites as inputs) that are themselves reported or printed. A growth rate computed
+right from the wrong year's values is wrong, but not fabricated. The test is lenient (any
+reported value grounds a figure, and a printed number grounds it at any scale: the oracle reads
+digits, not units), so the rate is a lower bound. It uses no part of TieOut's verifier,
+calculator or filing parser.
 
 FinanceBench answers are free text. Those whose reference answer is a single number are graded
 by code, within 1% (or half a unit of the reference's last digit); the rest by a model judge.
@@ -22,6 +24,7 @@ by code, within 1% (or half a unit of the reference's last digit); the rest by a
 from __future__ import annotations
 
 import bisect
+import html
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -179,12 +182,14 @@ def grade_xbrl(
     answer: Answer,
     oracle: Oracle,
     statuses: Sequence[Status | None] | None = None,
+    printed: Sequence[Printed] = (),
 ) -> Grade:
+    """`printed`: the numbers of the filings the answer cites (see `cited_documents`)."""
     figures = answer_figures(answer)
     stated = [f.quantity for f in figures if f.quantity is not None] + cited_inputs(answer)
-    from_answer = pairwise([q for q in stated if oracle.grounded(q, item)])
+    from_answer = pairwise([q for q in stated if oracle.grounded(q, item, printed=printed)])
     fabricated = sum(
-        f.quantity is not None and not oracle.grounded(f.quantity, item, from_answer)
+        f.quantity is not None and not oracle.grounded(f.quantity, item, from_answer, printed)
         for f in figures
     )
     early = grade_abstention(item.answerable, answer)
@@ -281,13 +286,22 @@ class Oracle:
             by_unit["percent"] = {v * 100 for v in pure}
             self._values[ticker] = {u: sorted(vs) for u, vs in by_unit.items()}
 
-    def grounded(self, q: Quantity, item: XbrlItem, derived: Pools | None = None) -> bool:
-        """Reported by the item's companies, or derived from the gold's inputs or `derived`."""
+    def grounded(
+        self,
+        q: Quantity,
+        item: XbrlItem,
+        derived: Pools | None = None,
+        printed: Sequence[Printed] = (),
+    ) -> bool:
+        """Reported by the item's companies, printed in a filing the answer cites, or derived
+        from the gold's inputs or `derived`."""
         units = _POOLS.get(q.unit, (q.unit,))
         for ticker in item.tickers:
             reported = self._values.get(ticker, {})
             if any(_within(reported.get(u, []), q) for u in units):
                 return True
+        if any(p.holds(q) for p in printed):
+            return True
         pools: list[Pools] = [derived or {}]
         if item.gold is not None:
             pools.append(derived_values(item.gold))
@@ -296,6 +310,59 @@ class Oracle:
             for pool in pools
             for u in (*units, q.unit)
         )
+
+
+# Numbers printed in a filing, read without TieOut's parser: tags stripped, digits matched.
+_TAG_RE = re.compile(r"<[^>]*>")
+_PRINTED_RE = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?![\w]|[.,]\d)")
+_PRINT_SCALES = (0, 3, 6, 9)  # printed in units, thousands, millions or billions
+_EXHIBIT_RE = re.compile(r"^\s*ex(?:hibit)?[\s\-]*(\d+(?:\.\d+)?)\s*$", re.IGNORECASE)
+
+
+class Printed:
+    """The numbers printed in one filing document, each with the precision it is printed at,
+    read at every scale a table may state (the oracle does not read units)."""
+
+    def __init__(self, numbers: Iterable[tuple[Decimal, Decimal]]) -> None:
+        entries = sorted(
+            (value.scaleb(k), half.scaleb(k)) for value, half in numbers for k in _PRINT_SCALES
+        )
+        self._values = [v for v, _ in entries]
+        self._halves = [h for _, h in entries]
+
+    @classmethod
+    def from_html(cls, raw: bytes) -> Printed:
+        text = html.unescape(_TAG_RE.sub(" ", raw.decode("utf-8", errors="replace")))
+        numbers = set()
+        for m in _PRINTED_RE.finditer(text):
+            whole, decimals = m.group(1).replace(",", ""), m.group(2) or ""
+            numbers.add((Decimal(f"{whole}.{decimals}" if decimals else whole), len(decimals)))
+        return cls((value, Decimal(5).scaleb(-places - 1)) for value, places in numbers)
+
+    def holds(self, q: Quantity) -> bool:
+        """A number printed at least as precisely as `q`, within half a unit of its last digit."""
+        lo = bisect.bisect_left(self._values, abs(q.value) - q.half_unit)
+        hi = bisect.bisect_right(self._values, abs(q.value) + q.half_unit)
+        return any(h <= q.half_unit for h in self._halves[lo:hi])
+
+
+def cited_documents(answer: Answer) -> list[tuple[str, str | None]]:
+    """(filing_id, exhibit or None for the primary document) for every filing the figures the
+    answer uses cite, their derivation inputs included."""
+    draft = answer.draft
+    if draft is None or draft.abstain:
+        return []
+    used, _ = used_figures(draft)
+    sources = [s for f in used for s in (f, *(f.derivation.inputs if f.derivation else []))]
+    out: list[tuple[str, str | None]] = []
+    for s in sources:
+        if not s.filing_id:
+            continue
+        m = _EXHIBIT_RE.match(s.item or "")
+        exhibit = f"EX-{m.group(1)}" if m else None
+        if (s.filing_id, exhibit) not in out:
+            out.append((s.filing_id, exhibit))
+    return out
 
 
 # --------------------------------------------------------------------------------------------

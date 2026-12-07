@@ -31,14 +31,20 @@ How to answer: call submit_answer once, with
 - figures: each placeholder declared with:
   - text: the figure alone, with its unit and scale, in English number format whatever the
     answer's language: "$391.0 billion", "$391,035 million", "12.5%", "$6.08 per share".
-    TieOut writes it in the answer's language.
+    TieOut writes it in the answer's language, so write no unit or scale next to its
+    placeholder in the prose ("{f1}", not "{f1} million"). A reported value keeps its sign:
+    a loss or cash used is negative ("-$8,805 million"). A change you describe in words
+    ("decreased by {f1}") may be a positive amount if its derivation gives that amount
+    (earlier - later);
   - entity (ticker), and concept + period (FY2024, Q2 2024, or an instant date 2024-09-28)
     when it is a reported XBRL value;
   - filing_id (and item) of the filing whose text or tables print it, when quoted from a
     filing;
   - derivation when you computed it: the expression (pct_change(a, b), (a - b) / b * 100 ...)
     and a list of its inputs, each a figure with its name in the expression and its own
-    source;
+    source. TieOut recomputes it from the inputs as reported, in full units (dollars), so the
+    expression never rescales: no "/ 1000000" to get millions, the figure's text says
+    "million";
   - key=true on the figure(s) that directly answer the question.
 - abstain=true, with abstain_reason, when the filings do not give you the figure the question
   asks for. A wrong figure is worse than no figure.
