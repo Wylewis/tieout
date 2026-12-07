@@ -26,6 +26,7 @@ dependencies = [
 
 [project.scripts]
 tieout = "tieout.cli:app"
+tieout-mcp = "tieout.mcp_server.server:main"
 
 [project.urls]
 Repository = "https://github.com/Wylewis/tieout"
@@ -77,6 +78,7 @@ ignore = [
 "tests/**" = ["S101", "PLR0915", "S311"]
 "scripts/**" = ["T201"]
 "src/tieout/cli.py" = ["PLR0917"]  # Typer turns each parameter into a CLI argument or option
+"src/tieout/mcp_server/server.py" = ["PLR0917"]  # each parameter is a field of the tool's schema
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
