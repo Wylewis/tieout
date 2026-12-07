@@ -629,8 +629,12 @@ class EvalRunner:
             if self.oracle is None:
                 msg = "TieOut-XBRL needs the fabricated-figure oracle"
                 raise ConfigError(msg)
-            printed = await self._printed_in(item.xbrl, answer)
-            return grade_xbrl(item.xbrl, answer, self.oracle, statuses, printed), None
+            grade = grade_xbrl(item.xbrl, answer, self.oracle, statuses)
+            if grade.fabricated:  # read the cited filings only when XBRL leaves a figure bare
+                printed = await self._printed_in(item.xbrl, answer)
+                if printed:
+                    grade = grade_xbrl(item.xbrl, answer, self.oracle, statuses, printed)
+            return grade, None
         fb = item.financebench
         if fb is None:
             msg = f"{item.id}: no source item to grade against"
