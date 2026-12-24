@@ -352,8 +352,9 @@ def git_commit() -> str | None:
             text=True,
             check=True,
         ).stdout.strip()
+        # the final-run log aside: the runs themselves write it
         dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607
+            ["git", "status", "--porcelain", "-uno", "--", ":/", ":!/evals/final-runs.jsonl"],  # noqa: S607
             capture_output=True,
             text=True,
             check=True,
