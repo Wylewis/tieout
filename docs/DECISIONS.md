@@ -673,3 +673,29 @@ $0; its share is sized from a 10-question dev run.
 on the current code).
 **Why.** The verifier's effect is measured by the Haiku and Sonnet pairs; Opus would add one
 point on the frontier for more than half the matrix's cost.
+
+## 051. Eval runs read pinned SEC data (2026-12-24)
+
+**Decision.** Every Phase 5 run sets `TIEOUT_SEC_PINNED=true`: a cached SEC response never
+expires and only what is missing is downloaded. A run's configuration records it.
+**Alternatives.** The normal cache (API responses expire after a day); offline mode (a filing
+no earlier run opened would fail as a tool error and count against the model).
+**Why.** The set's gold was computed from the responses of 2026-12-07 and the runs started on
+2026-12-24. With the normal cache each run would download companyfacts again, so two
+configurations could differ because SEC's data did. The pin is on the cache, not on time: a
+filing opened for the first time is downloaded that day, and is immutable once accepted.
+
+## 052. FinanceBench: Haiku in three configurations, code-graded questions reported first (2026-12-24)
+
+**Decision.** Fixed before any FinanceBench run. Haiku 5.5 runs full, without the verifier and
+without the calculator on the 125 questions. What is reported now is the
+`metrics-generated` kind: 50 questions whose reference is one number, all graded by code. The
+other 75 are graded by the judge except two; their accuracy is withheld until the judge is
+validated on 40 answers labeled by Diego (decision 040), with
+`scripts/judge_labels.py`. Sonnet is left out.
+**Alternatives.** Report the judge's grades with a warning; label the 40 answers with another
+model; add Sonnet (estimated $6.5 per configuration).
+**Why.** Labels from a second Claude model would measure whether two Claude models agree, not
+whether the judge is right. Without the judged part, a Sonnet pair would cost about $13 for
+50 questions, too few to resolve the small effect expected on a model that already declares
+its figures well.
