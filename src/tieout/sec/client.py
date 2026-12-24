@@ -144,7 +144,7 @@ class SecClient:
 
         cached = self.cache.get(url, max_age=None)
         if cached is not None:
-            if self.settings.offline:
+            if self.settings.offline or self.settings.sec_pinned:
                 return _usable(cached)
             max_age = ttl_for(url) if cached.meta.status == 200 else TTL_NOT_FOUND
             if max_age is None or self.cache.age(cached) <= max_age:

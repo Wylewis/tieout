@@ -42,6 +42,14 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("TIEOUT_OFFLINE", "offline"),
         description="Never touch the network; a cache miss raises.",
     )
+    sec_pinned: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("TIEOUT_SEC_PINNED", "sec_pinned"),
+        description=(
+            "Cached SEC responses never expire; only what is missing is downloaded. Eval runs "
+            "days apart then read the same data as each other and as the gold."
+        ),
+    )
     sec_max_rps: float = Field(
         default=8.0,
         gt=0,

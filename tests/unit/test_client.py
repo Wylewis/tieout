@@ -186,6 +186,23 @@ async def test_404_is_remembered_for_a_day(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
+async def test_pinned_cache_never_expires_and_downloads_only_what_is_missing(
+    tmp_path: Path,
+) -> None:
+    clock = [datetime(2026, 1, 1, tzinfo=UTC)]
+    cache = DiskCache(tmp_path, now=lambda: clock[0])
+    cache.put(URL, b"old")
+    clock[0] += timedelta(days=90)
+    settings = Settings(_env_file=None, sec_user_agent=TEST_UA, cache_dir=tmp_path, sec_pinned=True)
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, content=b"new"))
+    async with SecClient(settings, cache=cache, transport=transport) as client:
+        assert await client.get_bytes(URL) == b"old"
+        assert client.network_requests == 0
+        assert await client.get_bytes("https://data.sec.gov/other.json") == b"new"
+        assert client.network_requests == 1
+
+
+@pytest.mark.anyio
 async def test_403_is_not_retried(tmp_path: Path) -> None:
     client, sleeps = make_client(tmp_path, httpx.MockTransport(lambda r: httpx.Response(403)))
     with pytest.raises(SecAccessDeniedError, match="10 minutes"):

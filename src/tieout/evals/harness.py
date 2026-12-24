@@ -236,6 +236,7 @@ class RunConfig(BaseModel):
     calc: bool
     judge_model: str
     retrieval_mode: str
+    sec_pinned: bool = False  # SEC responses read from the cache whatever their age
     item_ids: list[str]
     data: str  # data_hash()
     final: bool = False
@@ -316,6 +317,7 @@ def plan_run(
         calc=calc,
         judge_model=judge_model if dataset == "financebench" else "",
         retrieval_mode=settings.retrieval_mode,
+        sec_pinned=settings.sec_pinned,
         item_ids=[i.id for i in items],
         data=data_hash(dataset, split),
         final=final,
