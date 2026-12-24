@@ -210,6 +210,22 @@ def test_an_answer_to_an_unanswerable_question_is_checked_for_fabrication(oracle
     assert (g.outcome, g.fabricated, g.readable) == ("answered_unanswerable", 1, 1)
 
 
+def test_a_draft_the_verifier_held_back_shows_no_figure(oracle: Oracle) -> None:
+    held_back = answer("Revenue was {f1}.", ("$999 million", True), abstained=True)
+    g = grade_xbrl(item(GROWTH), held_back, oracle)
+    assert (g.outcome, g.figures, g.readable, g.fabricated) == ("false_abstention", 0, 0, 0)
+    shown = grade_xbrl(item(GROWTH), answer("Revenue was {f1}.", ("$999 million", True)), oracle)
+    assert (shown.readable, shown.fabricated) == (1, 1)
+
+
+def test_an_english_number_typed_into_a_spanish_answer_is_read_both_ways(oracle: Oracle) -> None:
+    real, invented = "$193,600 thousand", "$123,456 thousand"  # REV24, and no one's revenue
+    g = grade_xbrl(item(GROWTH), answer(f"Fueron {real}.", lang="es"), oracle)
+    assert (g.undeclared, g.fabricated) == (1, 0)
+    g = grade_xbrl(item(GROWTH), answer(f"Fueron {invented}.", lang="es"), oracle)
+    assert (g.undeclared, g.fabricated) == (1, 1)
+
+
 def test_an_answerable_item_without_gold_is_a_bug(oracle: Oracle) -> None:
     broken = item(GROWTH).model_copy(update={"gold": None})
     with pytest.raises(ValueError, match="no gold"):

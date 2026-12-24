@@ -98,15 +98,27 @@ def cited_inputs(answer: Answer) -> list[Quantity]:
 
 
 def answer_figures(answer: Answer) -> list[AnswerFigure]:
-    """The declared figures the answer uses (English number format), then prose numbers."""
+    """The declared figures the answer uses (English number format), then prose numbers.
+
+    None when the answer declines, also when the verifier made it decline: the draft it held
+    back shows the reader no figure (decision 053)."""
     draft = answer.draft
-    if draft is None or draft.abstain:
+    if draft is None or draft.abstain or answer.abstained:
         return []
     used, _ = used_figures(draft)
     out = [AnswerFigure(f.text, _parse(f.text, "en"), f.key, declared=True) for f in used]
     for _, _, text in undeclared_figures(draft.answer):
         out.append(AnswerFigure(text, _parse(text, answer.lang), key=False, declared=False))
     return out
+
+
+def readings(f: AnswerFigure) -> list[Quantity]:
+    """What a figure may say. A number typed into the prose of a Spanish answer may be in either
+    format ("$77,267 million"): the oracle calls it fabricated only if no reading is grounded."""
+    if f.quantity is None:
+        return []
+    other = None if f.declared else _parse(f.text, "en")
+    return [f.quantity] if other is None or other == f.quantity else [f.quantity, other]
 
 
 def candidates(figures: Sequence[AnswerFigure]) -> list[Quantity]:
@@ -186,10 +198,11 @@ def grade_xbrl(
 ) -> Grade:
     """`printed`: the numbers of the filings the answer cites (see `cited_documents`)."""
     figures = answer_figures(answer)
-    stated = [f.quantity for f in figures if f.quantity is not None] + cited_inputs(answer)
+    stated = [q for f in figures for q in readings(f)] + cited_inputs(answer)
     from_answer = pairwise([q for q in stated if oracle.grounded(q, item, printed=printed)])
     fabricated = sum(
-        f.quantity is not None and not oracle.grounded(f.quantity, item, from_answer, printed)
+        bool(qs := readings(f))
+        and not any(oracle.grounded(q, item, from_answer, printed) for q in qs)
         for f in figures
     )
     early = grade_abstention(item.answerable, answer)
