@@ -16,6 +16,7 @@ from tieout.evals.matrix import (
     excluding,
     matrix_markdown,
     model_name,
+    of_kinds,
 )
 
 HAIKU, SONNET, QWEN = (
@@ -133,3 +134,21 @@ def test_a_company_is_left_out_of_every_run() -> None:
     assert m.items == 7
     assert m.companies_excluded == ["C0"]
     assert "## tieout-xbrl dev, without C0: 6 configurations, 7 items each" in matrix_markdown(m)
+
+
+def test_only_some_kinds_of_question() -> None:
+    growth = {i for n, i in enumerate(IDS) if n % 2}
+    runs = [
+        (
+            cfg,
+            {
+                i: r.model_copy(update={"kind": "growth" if i in growth else "lookup"})
+                for i, r in results.items()
+            },
+        )
+        for cfg, results in RUNS
+    ]
+    kept = of_kinds(runs, ["growth"])
+    assert all(set(cfg.item_ids) == growth == set(results) for cfg, results in kept)
+    m = build_matrix(kept, kinds=["growth"])
+    assert "## tieout-xbrl dev, growth only: 6 configurations, 5 items each" in matrix_markdown(m)

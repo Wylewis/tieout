@@ -4,12 +4,12 @@ runs no other run beats on both accuracy and cost (the Pareto frontier).
 Every run must have read the same items (same dataset, split and data hash): differences are
 then paired item by item, and an ablation's effect is the same model with one part removed.
 `excluding` drops the items about some companies from every run first (a sensitivity check
-fixed before the runs, decision 045).
+fixed before the runs, decision 045); `of_kinds` keeps some kinds of question only.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -65,8 +65,16 @@ class Matrix(BaseModel):
     data: str
     items: int
     companies_excluded: list[str] = []
+    kinds: list[str] = []  # empty: every kind
     rows: list[Row]
     ablations: list[Ablation]
+
+    @property
+    def scope(self) -> str:
+        """The items covered: "tieout-xbrl test, without CVX"."""
+        kinds = f", {' and '.join(self.kinds)} only" if self.kinds else ""
+        out = f", without {', '.join(self.companies_excluded)}" if self.companies_excluded else ""
+        return f"{self.dataset} {self.split}{kinds}{out}"
 
 
 def _accuracy(r: Row) -> float:
@@ -89,6 +97,27 @@ def _pareto(rows: list[Row]) -> None:
 Runs = Sequence[tuple[RunConfig, dict[str, ItemResult]]]
 
 
+def _keeping(
+    runs: Runs, keep: Callable[[str, dict[str, ItemResult]], bool]
+) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
+    out = []
+    for config, results in runs:
+        kept = [i for i in config.item_ids if keep(i, results)]
+        out.append(
+            (
+                config.model_copy(update={"item_ids": kept}),
+                {i: results[i] for i in kept if i in results},
+            )
+        )
+    return out
+
+
+def of_kinds(runs: Runs, kinds: Collection[str]) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
+    """The runs with only the items of `kinds`; an item no run graded has no known kind."""
+    kind = {r.id: r.kind for _, results in runs for r in results.values()}
+    return _keeping(runs, lambda i, _: kind.get(i) in kinds)
+
+
 def excluding(
     runs: Runs, companies: Collection[str], tickers: Mapping[str, Sequence[str]]
 ) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
@@ -102,20 +131,14 @@ def excluding(
         result = results.get(item_id)
         return {result.cluster.upper()} if result is not None else set()
 
-    out = []
-    for config, results in runs:
-        kept = [i for i in config.item_ids if not about(i, results) & drop]
-        out.append(
-            (
-                config.model_copy(update={"item_ids": kept}),
-                {i: results[i] for i in kept if i in results},
-            )
-        )
-    return out
+    return _keeping(runs, lambda i, results: not about(i, results) & drop)
 
 
-def build_matrix(runs: Runs, companies_excluded: Collection[str] = ()) -> Matrix:
-    """`companies_excluded` only labels the result: filter the runs with `excluding`."""
+def build_matrix(
+    runs: Runs, companies_excluded: Collection[str] = (), kinds: Collection[str] = ()
+) -> Matrix:
+    """`companies_excluded` and `kinds` only label the result: filter the runs with `excluding`
+    and `of_kinds`."""
     if not runs:
         msg = "name at least one run"
         raise ConfigError(msg)
@@ -161,6 +184,7 @@ def build_matrix(runs: Runs, companies_excluded: Collection[str] = ()) -> Matrix
         data=first.data,
         items=len(first.item_ids),
         companies_excluded=sorted(c.upper() for c in companies_excluded),
+        kinds=sorted(kinds),
         rows=rows,
         ablations=ablations,
     )
@@ -175,9 +199,8 @@ def _points(m: Metric | None) -> str:
 
 
 def matrix_markdown(m: Matrix) -> str:
-    without = f", without {', '.join(m.companies_excluded)}" if m.companies_excluded else ""
     lines = [
-        f"## {m.dataset} {m.split}{without}: {len(m.rows)} configurations, {m.items} items each",
+        f"## {m.scope}: {len(m.rows)} configurations, {m.items} items each",
         "",
         "Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule "
         "of three over the items counted. Cost: API-equivalent USD per question at list "

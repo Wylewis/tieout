@@ -151,7 +151,7 @@ def plot_pareto(m: Matrix, out: Path) -> list[Path]:
         ax.text(
             0,
             1.02,
-            f"{m.dataset} {m.split}, {m.items} items; bars: 95% intervals",
+            f"{m.scope}, {m.items} items; bars: 95% intervals",
             transform=ax.transAxes,
             color=colors["muted"],
             fontsize=9,
