@@ -2,6 +2,28 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
+## Phase 5: ablations, Pareto frontier, eval smoke in CI (in progress)
+
+Last updated: 2026-12-24.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| Table units and Item 8 | The parser reads a table's units from header cells and from statements made once for the whole document, and joins statements printed under a later Item to Item 8 (decision 045) | `tests/unit/test_parse.py`, `tests/unit/test_numbers.py`; [section cross-check](evidence/section-crosscheck.md) (below) |
+| Tie-out hints | A derivation that rescales its result or gives the opposite sign is named, so the repair round can fix it; what counts as a match is unchanged (decision 046) | `tests/unit/test_tieout.py`; [adversarial set](evidence/tieout-adversarial.md) unchanged |
+| Fabricated-figure oracle | Also accepts a number printed in a filing the answer cites, read by its own reader (decision 047) | `tests/unit/test_grading.py`, `tests/integration/test_harness.py` |
+| Eval smoke in CI | Ten recorded dev answers replayed through the CLI on every PR with SEC offline; any changed grade fails the build (decision 048) | `.github/workflows/ci.yml`, `tests/integration/test_eval_smoke.py` |
+| `tieout eval matrix` | Configurations side by side with 95% intervals, paired effect of the verifier and of the calculator per model, Pareto frontier and its plot; `--exclude` a company, `--kind` of question (decision 049) | `tests/unit/test_matrix.py` |
+| Pinned SEC data | Runs days apart read the same responses as each other and as the gold (decision 051) | `tests/unit/test_client.py` |
+| Judge validation tool | A sheet of 40 judged FinanceBench answers to label by hand, and the judge's agreement with the labels | `tests/unit/test_labels.py` |
+
+**Section cross-check.** Agreement with edgartools (word overlap of 0.9 or more) went from 307
+to 304 of 322 Items with the parser change. Two are by design: NVIDIA prints its statements
+under Item 15 and they now join Item 8, where edgartools leaves them in Item 15. The third is
+Johnson & Johnson's Item 2, just under 0.9: its two tables of square feet now say "(in
+thousands)", which their header cell states.
+
 ## Phase 4: datasets, eval harness, baseline (done, merged)
 
 Last updated: 2026-12-07.

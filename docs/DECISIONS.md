@@ -699,3 +699,17 @@ model; add Sonnet (estimated $6.5 per configuration).
 whether the judge is right. Without the judged part, a Sonnet pair would cost about $13 for
 50 questions, too few to resolve the small effect expected on a model that already declares
 its figures well.
+
+## 053. Fabrication is counted on what the reader sees, in either number format (2026-12-24)
+
+**Decision.** Found in the Haiku dev run and fixed before any Phase 5 test run. (1) An answer
+the verifier turned into an abstention counts no figures: its draft is never shown. (2) A
+number typed into the prose of a Spanish answer is read in Spanish and in English format, and
+is fabricated only if neither reading is grounded.
+**Alternatives.** Count the held-back draft's figures (what the model would have said, which
+the run without the verifier already measures); read by the answer's language only.
+**Why.** Both errors bent the comparison this project is about. The first charged the verifier
+with figures it had stopped (10 of the 590 in that run, all in two malformed drafts). The
+second read "$77,267 million" in a Spanish answer as 77.267 million and called it fabricated,
+which would have inflated the rate without the verifier, where such drafts are shown. No grade of
+right or wrong changes.
