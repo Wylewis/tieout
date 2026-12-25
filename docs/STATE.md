@@ -24,6 +24,43 @@ under Item 15 and they now join Item 8, where edgartools leaves them in Item 15.
 Johnson & Johnson's Item 2, just under 0.9: its two tables of square feet now say "(in
 thousands)", which their header cell states.
 
+### Results (2026-12-24)
+
+All runs read the SEC responses cached on 2026-12-06 and 2026-12-07, with reranked retrieval.
+Every held-out run is in `evals/final-runs.jsonl`; the reading of each failure is in the
+[review](evidence/ablation-review.md).
+
+- **Dev controls** (240 items, both parts on), before opening test: Haiku 5.5 98.8%
+  [97.5, 100.0] (`control-haiku-dev-full`, $0.2454) and Sonnet 5.5 100.0% [98.8, 100.0]
+  (`control-sonnet-dev-full`, $2.8551). The Haiku control showed two defects of the grader,
+  fixed before any test run (decision 053); neither model, prompt nor verifier changed after it.
+- **TieOut-XBRL test, version 2** (400 items, 25 companies, commit `55b1d79`, no errors;
+  [table](evidence/ablation-tieout-xbrl.md)):
+
+  | Configuration | Accuracy | Untraced answers | Cost of the run | p50 |
+  | --- | --- | --- | --- | --- |
+  | Haiku 5.5, full | 99.5% [98.8, 100.0] | 0.0% | $0.4109 | 6.0 s |
+  | Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.3793 | 5.8 s |
+  | Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.4052 | 5.2 s |
+  | Sonnet 5.5, full | 100.0% [99.2, 100.0] | 0.0% | $5.0496 | 6.0 s |
+  | Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $4.9689 | 6.0 s |
+  | Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $4.7831 | 5.5 s |
+
+  - Verifier, accuracy: Haiku +1.2 points [0.0, 2.5], Sonnet +0.2 [0.0, 0.8]. Calculator: Haiku
+    +3.5 [1.0, 6.2], Sonnet 0.0.
+  - Fabricated figures: 0 in five of the six. The 0.4% of Haiku without the verifier is one
+    answer in a broken format whose amounts are the reported ones.
+  - Without Chevron, Deere and Target, whose filings the parser changes were checked on
+    (decision 045): verifier +0.9 [-0.3, 2.0], calculator +2.9 [0.6, 5.2] for Haiku
+    ([table](evidence/ablation-tieout-xbrl-sensitivity.md)).
+- **FinanceBench, Haiku 5.5** (125 questions, 31 companies, no errors;
+  [tables](evidence/ablation-financebench.md)): on the 50 graded by code, 88% [77.3, 96.4] full,
+  82% [70.6, 92.7] without the verifier, 92% [81.6, 100.0] without the calculator. On all 125,
+  answers with an untraced number: 2.4%, 37.6% and 4.0%. $0.3005, $0.2477 and $0.2860.
+- **The thesis.** The verifier does not lower invented figures here, because neither Claude
+  model invents them. It does make figures traceable, by a measure defined after the runs
+  (decision 054).
+
 ## Phase 4: datasets, eval harness, baseline (done, merged)
 
 Last updated: 2026-12-07.

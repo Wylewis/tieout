@@ -130,20 +130,40 @@ the verifier), citation precision, errors, cost and latency, by language and que
 costs about $0.0009 a question ([report](docs/evidence/eval-smoke.md)); it found and fixed a
 bug in the set's gold rules before any test run.
 
-**Baseline: Claude Sonnet 5.5, verifier off** ([report and failure review](docs/evidence/eval-baseline.md)):
+### Results
 
-| TieOut-XBRL | accuracy | declined rightly | false abstention | fabricated figures | citation precision | cost / question |
-| --- | --- | --- | --- | --- | --- | --- |
-| dev (240) | 99.2% [97.5, 100.0] | 30 of 30 | 0 | 0.3% | 99.1% | $0.0119 |
-| test, final (400) | 96.5% [92.5, 99.5] | 50 of 50 | 0 | 0.7% | 97.9% | $0.0135 |
+TieOut-XBRL test, 400 questions about 25 companies, each configuration run once
+([full table](docs/evidence/ablation-tieout-xbrl.md)):
 
-The test number is reported as the locked set gave it, but all 14 wrong answers trace to seven
-questions whose gold measures another quantity than the one asked (Chevron's and Target's
-cash, Duke Energy's revenue); the model's answers match the filings, and so do the six figures
-the oracle flags as fabricated. The rules were fixed and the set rebuilt afterwards (version
-2: 13 test questions changed); the baseline's configuration reruns on it in Phase 5. The set
-is at ceiling for Sonnet without the verifier, so the verifier's effect has to show on weaker
-models and on FinanceBench (Phase 5).
+| Configuration | Accuracy | Answers with an untraced number | Cost / question |
+| --- | --- | --- | --- |
+| Haiku 5.5, full | 99.5% [98.8, 100.0] | 0.0% | $0.0010 |
+| Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.0010 |
+| Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.0010 |
+| Sonnet 5.5, full | 100.0% [99.2, 100.0] | 0.0% | $0.0126 |
+| Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $0.0124 |
+| Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $0.0120 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/evidence/ablation-tieout-xbrl-pareto-dark.png">
+  <img alt="Accuracy against cost per question for the six configurations. Haiku 5.5 with verifier and calculator reaches 99.5% at $0.001; Sonnet 5.5 is between 99.8% and 100% at about $0.012." src="docs/evidence/ablation-tieout-xbrl-pareto-light.png" width="720">
+</picture>
+
+What they say, after reading every failure ([review](docs/evidence/ablation-review.md)):
+
+- **The verifier did not lower invented figures, because neither Claude model invented any.**
+  The project set out to show that it would; on these questions it cannot be shown.
+- **It makes figures traceable.** On FinanceBench, answers with at least one number that has no
+  traced source go from 37.6% to 2.4% with Haiku ([table](docs/evidence/ablation-financebench.md)).
+  This measure was chosen after seeing the runs, and untraced does not mean false.
+- **Its effect on accuracy is small:** +1.2 points [0.0, 2.5] for Haiku, from fixing answers
+  submitted in a broken format.
+- **The cheap model is enough here:** Haiku with both parts is half a point below Sonnet at a
+  twelfth of the cost.
+
+On FinanceBench only the 50 questions graded by code have an accuracy: 88% [77.3, 96.4] for
+Haiku with everything on. The rest wait for a person to validate the model judge. The first
+baseline, on an earlier version of the set, is in its [own report](docs/evidence/eval-baseline.md).
 
 ## How it is checked
 
