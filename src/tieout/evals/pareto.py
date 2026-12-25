@@ -156,7 +156,13 @@ def plot_pareto(m: Matrix, out: Path) -> list[Path]:
             color=colors["muted"],
             fontsize=9,
         )
-        legend = ax.legend(frameon=False, loc="lower right", fontsize=9)
+        legend = ax.legend(
+            loc="lower right",
+            fontsize=9,
+            facecolor=colors["surface"],
+            edgecolor="none",
+            framealpha=1,
+        )
         for text in legend.get_texts():
             text.set_color(colors["text"])
         fig.tight_layout()
