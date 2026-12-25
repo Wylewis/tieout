@@ -540,6 +540,9 @@ def eval_matrix(
     kind: Annotated[
         list[str] | None, typer.Option(help="Only this kind of question (repeat).")
     ] = None,
+    shared: Annotated[
+        bool, typer.Option("--shared", help="Only the questions every run has (samples).")
+    ] = False,
     judge_validated: Annotated[
         bool,
         typer.Option("--judge-validated", help="Show accuracy that counts a model judge's grades."),
@@ -555,12 +558,15 @@ def eval_matrix(
             matrix_markdown,
             of_kinds,
         )
+        from tieout.evals.matrix import shared as shared_items  # noqa: PLC0415
     except ImportError:
         typer.secho("error: `eval` needs the agent extra: uv sync --extra agent", err=True)
         raise typer.Exit(1) from None
     root = h.runs_dir(get_settings().cache_dir)
     try:
         runs = [(h.read_config(root / r), h.read_results(root / r)) for r in run_ids]
+        if shared:
+            runs = shared_items(runs)
         build_matrix(runs)  # refuses runs over different items before any are dropped
         if exclude:
             tickers: dict[str, list[str]] = {}

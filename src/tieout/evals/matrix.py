@@ -4,7 +4,8 @@ runs no other run beats on both accuracy and cost (the Pareto frontier).
 Every run must have read the same items (same dataset, split and data hash): differences are
 then paired item by item, and an ablation's effect is the same model with one part removed.
 `excluding` drops the items about some companies from every run first (a sensitivity check
-fixed before the runs, decision 045); `of_kinds` keeps some kinds of question only.
+fixed before the runs, decision 045); `of_kinds` keeps some kinds of question only; `shared`
+keeps the items every run planned, to set a run over a sample next to runs over the whole split.
 """
 
 from __future__ import annotations
@@ -99,11 +100,11 @@ Runs = Sequence[tuple[RunConfig, dict[str, ItemResult]]]
 
 
 def _keeping(
-    runs: Runs, keep: Callable[[str, dict[str, ItemResult]], bool]
+    runs: Runs, keep: Callable[[str], bool]
 ) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
     out = []
     for config, results in runs:
-        kept = [i for i in config.item_ids if keep(i, results)]
+        kept = [i for i in config.item_ids if keep(i)]
         out.append(
             (
                 config.model_copy(update={"item_ids": kept}),
@@ -116,7 +117,13 @@ def _keeping(
 def of_kinds(runs: Runs, kinds: Collection[str]) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
     """The runs with only the items of `kinds`; an item no run graded has no known kind."""
     kind = {r.id: r.kind for _, results in runs for r in results.values()}
-    return _keeping(runs, lambda i, _: kind.get(i) in kinds)
+    return _keeping(runs, lambda i: kind.get(i) in kinds)
+
+
+def shared(runs: Runs) -> list[tuple[RunConfig, dict[str, ItemResult]]]:
+    """The runs with only the items every one of them planned."""
+    common = set.intersection(*(set(config.item_ids) for config, _ in runs)) if runs else set()
+    return _keeping(runs, lambda i: i in common)
 
 
 def excluding(
@@ -125,14 +132,12 @@ def excluding(
     """The runs without every item about one of `companies`: an item is about the companies
     `tickers` lists for it (both of a cross-company question), or else about its cluster."""
     drop = {c.upper() for c in companies}
+    cluster = {r.id: [r.cluster] for _, results in runs for r in results.values()}
 
-    def about(item_id: str, results: dict[str, ItemResult]) -> set[str]:
-        if item_id in tickers:
-            return {t.upper() for t in tickers[item_id]}
-        result = results.get(item_id)
-        return {result.cluster.upper()} if result is not None else set()
+    def about(item_id: str) -> set[str]:
+        return {t.upper() for t in tickers.get(item_id) or cluster.get(item_id, [])}
 
-    return _keeping(runs, lambda i, results: not about(i, results) & drop)
+    return _keeping(runs, lambda i: not about(i) & drop)
 
 
 def _without_accuracy(s: Summary) -> Summary:
@@ -169,6 +174,13 @@ def build_matrix(
                 f"{config.run_id} ran on {config.dataset} {config.split} ({config.data[:12]}), "
                 f"{first.run_id} on {first.dataset} {first.split} ({first.data[:12]}): "
                 "a matrix compares runs over the same items"
+            )
+            raise ConfigError(msg)
+        if set(config.item_ids) != set(first.item_ids):
+            msg = (
+                f"{config.run_id} planned {len(config.item_ids)} items, {first.run_id} "
+                f"{len(first.item_ids)}, not the same ones: compare the items both have with "
+                "--shared"
             )
             raise ConfigError(msg)
     withheld = not judge_validated and any(

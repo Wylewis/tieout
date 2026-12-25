@@ -17,6 +17,7 @@ from tieout.evals.matrix import (
     matrix_markdown,
     model_name,
     of_kinds,
+    shared,
 )
 
 HAIKU, SONNET, QWEN = (
@@ -193,3 +194,17 @@ def test_untraced_answers_are_those_that_show_a_number_without_a_source() -> Non
     unbacked = build_matrix([(cfg, rows)]).rows[0].summary.answers_unbacked
     assert unbacked is not None
     assert (unbacked.value, unbacked.n) == (0.2, 10)
+
+
+def test_a_run_over_a_sample_only_compares_over_the_items_it_has() -> None:
+    cfg, results = RUNS[0]
+    sample = IDS[2:6]
+    part: Run = (
+        cfg.model_copy(update={"run_id": "sample", "model": QWEN, "item_ids": sample}),
+        {i: results[i] for i in sample},
+    )
+    with pytest.raises(ConfigError, match="--shared"):
+        build_matrix([RUNS[0], part])
+    m = build_matrix(shared([RUNS[0], part]))
+    assert m.items == 4
+    assert [r.summary.planned for r in m.rows] == [4, 4]
