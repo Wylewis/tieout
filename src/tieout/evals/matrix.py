@@ -66,6 +66,7 @@ class Matrix(BaseModel):
     items: int
     companies_excluded: list[str] = []
     kinds: list[str] = []  # empty: every kind
+    accuracy_withheld: bool = False  # graded in part by a judge not yet validated
     rows: list[Row]
     ablations: list[Ablation]
 
@@ -134,11 +135,29 @@ def excluding(
     return _keeping(runs, lambda i, results: not about(i, results) & drop)
 
 
+def _without_accuracy(s: Summary) -> Summary:
+    return s.model_copy(
+        update={
+            "outcomes": {},
+            "accuracy": None,
+            "answerable_accuracy": None,
+            "within_1pct": None,
+            "by_lang": {},
+            "by_kind": {},
+        }
+    )
+
+
 def build_matrix(
-    runs: Runs, companies_excluded: Collection[str] = (), kinds: Collection[str] = ()
+    runs: Runs,
+    companies_excluded: Collection[str] = (),
+    kinds: Collection[str] = (),
+    *,
+    judge_validated: bool = False,
 ) -> Matrix:
     """`companies_excluded` and `kinds` only label the result: filter the runs with `excluding`
-    and `of_kinds`."""
+    and `of_kinds`. Accuracy that counts a judge's grades is withheld until the judge is
+    validated (decision 040)."""
     if not runs:
         msg = "name at least one run"
         raise ConfigError(msg)
@@ -152,9 +171,14 @@ def build_matrix(
                 "a matrix compares runs over the same items"
             )
             raise ConfigError(msg)
+    withheld = not judge_validated and any(
+        r.grade.graded_by == "judge" for _, results in runs for r in results.values()
+    )
     rows = []
     for config, results in runs:
         summary = summarize(config, results)
+        if withheld:
+            summary = _without_accuracy(summary)
         rows.append(
             Row(
                 label=f"{model_name(config.model)}, {config_name(config.verify, config.calc)}",
@@ -177,6 +201,8 @@ def build_matrix(
                 continue
             names = (other[0].run_id, config.run_id)
             effect = compare(other[1], results, names)
+            if withheld:
+                effect = effect.model_copy(update={"accuracy": None, "by_lang": {}})
             ablations.append(Ablation(model=config.model, part=part, effect=effect))
     return Matrix(
         dataset=first.dataset,
@@ -185,6 +211,7 @@ def build_matrix(
         items=len(first.item_ids),
         companies_excluded=sorted(c.upper() for c in companies_excluded),
         kinds=sorted(kinds),
+        accuracy_withheld=withheld,
         rows=rows,
         ablations=ablations,
     )
@@ -205,13 +232,20 @@ def matrix_markdown(m: Matrix) -> str:
         "Intervals: 95%, bootstrap over companies (10,000 resamples); at 0% or 100%, the rule "
         "of three over the items counted. Cost: API-equivalent USD per question at list "
         "prices; local models cost $0. Pareto: no other configuration is as cheap or cheaper "
-        "and at least as accurate.",
+        "and at least as accurate. Untraced: the answer shows a number tie-out does not trace "
+        "to a source, which does not mean it is false.",
         "",
         "| configuration | accuracy | false abstention | fabricated figures "
-        "| answers with a fabricated figure | citation precision | $ / question | p50 s "
-        "| Pareto |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| answers with a fabricated figure | citation precision | untraced answers "
+        "| $ / question | p50 s | Pareto |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
+    if m.accuracy_withheld:
+        lines[4:4] = [
+            "Accuracy is withheld: a model judge graded part of the answers and has not been "
+            "validated against labels written by a person (decision 040).",
+            "",
+        ]
     for r in m.rows:
         s, u = r.summary, r.summary.usage
         usd = "unpriced" if r.usd_per_item is None else f"${r.usd_per_item:.4f}"
@@ -220,7 +254,8 @@ def matrix_markdown(m: Matrix) -> str:
         lines.append(
             f"| {r.label}{graded} | {_cell(s.accuracy)} | {_cell(s.false_abstention)} "
             f"| {_cell(s.fabricated_figures)} | {_cell(s.answers_fabricating)} "
-            f"| {_cell(s.citation_precision)} | {usd} | {seconds} | {'yes' if r.pareto else ''} |"
+            f"| {_cell(s.citation_precision)} | {_cell(s.answers_unbacked)} "
+            f"| {usd} | {seconds} | {'yes' if r.pareto else ''} |"
         )
     if m.ablations:
         lines += [
@@ -228,14 +263,15 @@ def matrix_markdown(m: Matrix) -> str:
             "Paired differences, with the part minus without it, over the items both runs graded:",
             "",
             "| model: part | items | accuracy | false abstention "
-            "| answers with a fabricated figure |",
-            "|---|---|---|---|---|",
+            "| answers with a fabricated figure | untraced answers |",
+            "|---|---|---|---|---|---|",
         ]
         for a in m.ablations:
             e = a.effect
             lines.append(
                 f"| {model_name(a.model)}: {a.part} | {e.items} | {_points(e.accuracy)} "
-                f"| {_points(e.false_abstention)} | {_points(e.answers_fabricating)} |"
+                f"| {_points(e.false_abstention)} | {_points(e.answers_fabricating)} "
+                f"| {_points(e.answers_unbacked)} |"
             )
     lines += ["", "Runs: " + ", ".join(f"`{r.summary.run_id}`" for r in m.rows) + "."]
     return "\n".join(lines) + "\n"

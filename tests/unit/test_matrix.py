@@ -152,3 +152,44 @@ def test_only_some_kinds_of_question() -> None:
     assert all(set(cfg.item_ids) == growth == set(results) for cfg, results in kept)
     m = build_matrix(kept, kinds=["growth"])
     assert "## tieout-xbrl dev, growth only: 6 configurations, 5 items each" in matrix_markdown(m)
+
+
+def _regraded(update: dict[str, object], ids: set[str]) -> list[Run]:
+    return [
+        (
+            cfg,
+            {
+                i: r.model_copy(update={"grade": r.grade.model_copy(update=update)})
+                if i in ids
+                else r
+                for i, r in results.items()
+            },
+        )
+        for cfg, results in RUNS
+    ]
+
+
+def test_accuracy_from_a_judge_nobody_validated_is_withheld() -> None:
+    judged = _regraded({"graded_by": "judge"}, {"q3-en"})
+    m = build_matrix(judged)
+    assert m.accuracy_withheld
+    assert all(r.summary.accuracy is None and not r.pareto for r in m.rows)
+    assert all(a.effect.accuracy is None for a in m.ablations)
+    assert "Accuracy is withheld" in matrix_markdown(m)
+    shown = build_matrix(judged, judge_validated=True)
+    assert not shown.accuracy_withheld
+    assert all(r.summary.accuracy is not None for r in shown.rows)
+
+
+def test_untraced_answers_are_those_that_show_a_number_without_a_source() -> None:
+    cfg, results = RUNS[0]
+    rows = dict(results)
+    rows["q0-en"] = rows["q0-en"].model_copy(update={"statuses": ["verified_xbrl", "unverifiable"]})
+    rows["q1-en"] = rows["q1-en"].model_copy(update={"statuses": ["found_in_text"]})
+    typed = rows["q2-en"].grade.model_copy(update={"undeclared": 1})
+    rows["q2-en"] = rows["q2-en"].model_copy(update={"grade": typed})
+    held = result("q3-en", "false_abstention", cluster="C3", undeclared=2)
+    rows["q3-en"] = held  # declined: the reader sees no number
+    unbacked = build_matrix([(cfg, rows)]).rows[0].summary.answers_unbacked
+    assert unbacked is not None
+    assert (unbacked.value, unbacked.n) == (0.2, 10)

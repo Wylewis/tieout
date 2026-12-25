@@ -73,6 +73,16 @@ def _estimate(
     )
 
 
+def shows_unbacked(r: ItemResult) -> bool:
+    """The reader sees at least one number tie-out does not trace to a source: a declared figure
+    that is unverifiable, or digits typed into the prose. Says nothing about it being false."""
+    if r.grade.outcome not in ANSWERED or r.answer.abstained:
+        return False
+    return r.grade.undeclared > 0 or any(
+        s not in ("verified_xbrl", "found_in_text") for s in r.statuses or []
+    )
+
+
 class Usage(BaseModel):
     items: int
     usd_total: Decimal | None  # None: some model has no known price
@@ -138,6 +148,7 @@ class Summary(BaseModel):
     fabricated_figures: Metric | None
     answers_fabricating: Metric | None
     citation_precision: Metric | None
+    answers_unbacked: Metric | None = None  # over every item: declining shows no number
     errors: Metric | None
     by_lang: dict[str, Metric]
     by_kind: dict[str, Metric]
@@ -191,6 +202,7 @@ def summarize(config: RunConfig, results: dict[str, ItemResult]) -> Summary:
         citation_precision=_estimate(
             cited, lambda r: float(r.grade.backed or 0), lambda r: float(r.grade.figures)
         ),
+        answers_unbacked=_estimate(rows, lambda r: float(shows_unbacked(r))),
         errors=_estimate(rows, lambda r: float(r.grade.outcome == "error")),
         by_lang=by(lambda r: r.lang),
         by_kind=by(lambda r: r.kind),
@@ -205,6 +217,7 @@ class Comparison(BaseModel):
     accuracy: Metric | None  # second minus first
     false_abstention: Metric | None
     answers_fabricating: Metric | None
+    answers_unbacked: Metric | None = None
     by_lang: dict[str, Metric]
 
 
@@ -242,6 +255,7 @@ def compare(
         accuracy=paired(shared, lambda r: float(r.grade.correct)),
         false_abstention=paired(answerable, lambda r: float(r.grade.outcome == "false_abstention")),
         answers_fabricating=paired(oracle, fabricating),
+        answers_unbacked=paired(shared, lambda r: float(shows_unbacked(r))),
         by_lang={k: v for k, v in by_lang.items() if v is not None},
     )
 
@@ -279,6 +293,7 @@ def markdown(s: Summary) -> str:
         ("fabricated figures", s.fabricated_figures),
         ("answers with a fabricated figure", s.answers_fabricating),
         ("citation precision", s.citation_precision),
+        ("answers with a number not traced to a source", s.answers_unbacked),
         ("errors", s.errors),
     ]
     lines += [f"| {name} | {_cell(m)} |" for name, m in rows]
@@ -313,6 +328,7 @@ def comparison_markdown(c: Comparison) -> str:
         f"| accuracy | {cell(c.accuracy)} |",
         f"| false abstention | {cell(c.false_abstention)} |",
         f"| answers with a fabricated figure | {cell(c.answers_fabricating)} |",
+        f"| answers with a number not traced to a source | {cell(c.answers_unbacked)} |",
     ]
     lines += [f"| accuracy, {k} | {cell(m)} |" for k, m in c.by_lang.items()]
     return "\n".join(lines) + "\n"

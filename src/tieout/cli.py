@@ -540,6 +540,10 @@ def eval_matrix(
     kind: Annotated[
         list[str] | None, typer.Option(help="Only this kind of question (repeat).")
     ] = None,
+    judge_validated: Annotated[
+        bool,
+        typer.Option("--judge-validated", help="Show accuracy that counts a model judge's grades."),
+    ] = False,
     as_json: JsonFlag = False,
 ) -> None:
     """Runs side by side: metrics, paired ablation effects, the Pareto frontier."""
@@ -568,7 +572,7 @@ def eval_matrix(
             runs = excluding(runs, exclude, tickers)
         if kind:
             runs = of_kinds(runs, kind)
-        matrix = build_matrix(runs, exclude or (), kind or ())
+        matrix = build_matrix(runs, exclude or (), kind or (), judge_validated=judge_validated)
     except TieOutError as err:
         typer.secho(f"error: {err}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from None
