@@ -713,3 +713,20 @@ with figures it had stopped (10 of the 590 in that run, all in two malformed dra
 second read "$77,267 million" in a Spanish answer as 77.267 million and called it fabricated,
 which would have inflated the rate without the verifier, where such drafts are shown. No grade of
 right or wrong changes.
+
+## 054. Untraced answers: a metric added after the runs (2026-12-24)
+
+**Decision.** The reports now carry the share of answers that show at least one number tie-out
+does not trace to a source: a declared figure that is unverifiable, or digits typed into the
+prose. Declining shows no number, so it counts as zero. In a matrix, accuracy that counts a
+judge's grades is withheld unless `--judge-validated` is passed (decision 040).
+**Defined after seeing the data.** The planned measures were accuracy and fabricated figures.
+Reading the FinanceBench runs showed that the verifier's effect was on neither, but on figures
+shown without a source, so this metric is exploratory: it describes these runs and was not a
+prediction they confirmed.
+**It is not independent of the verifier.** `tie_out` both decides what the verifier sends back
+and measures this, so a large effect is expected if the repair round works at all. What it says
+is that the mechanism does its job, at what cost, and how often a model leaves such numbers
+when nothing checks it. An untraced number is not a false one: most of those read were right.
+**Alternatives.** Report accuracy and fabrication only (true, and silent about the difference
+a reader sees); count declared figures only (stricter, and quoted next to it in the review).
