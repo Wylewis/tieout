@@ -730,3 +730,24 @@ is that the mechanism does its job, at what cost, and how often a model leaves s
 when nothing checks it. An untraced number is not a false one: most of those read were right.
 **Alternatives.** Report accuracy and fabrication only (true, and silent about the difference
 a reader sees); count declared figures only (stricter, and quoted next to it in the review).
+
+## 055. qwen3.5:9b runs on a sample of 80 test questions (2026-12-24)
+
+**Decision.** The local model runs on 80 of the 400 TieOut-XBRL test questions, the seeded
+sample `--limit 80` draws, with everything on and without the verifier. It is reported in its own
+table, next to the Claude runs restricted to the same 80 questions, and never in the 400-question
+one. Written before opening test for this model. What is compared: accuracy, false abstention,
+fabricated figures and untraced answers, paired, with the verifier minus without it.
+**Why.** Ten dev questions took 91 seconds each on the laptop (31 to 261). Three configurations
+over 400 questions would take about 30 hours; two over 80 take about four. The verifier is what
+the project is about, and a weak model is where it had most room to show an effect, so the
+calculator ablation is the one left out.
+**What it can show.** With 80 questions only large effects separate from zero. On those ten dev
+questions qwen had 4 right, 3 wrong, 2 false abstentions and 1 answer it should have declined. The
+three wrong ones give a verified amount where a ratio, a growth rate or a margin was asked, which
+tie-out does not catch: it checks that a figure is true, not that it answers the question.
+**Guard.** `tieout eval matrix` now refuses runs that planned different items unless `--shared`
+restricts them to the common ones. The hash in a run's config covers the whole split and did not
+catch it.
+**Alternatives.** All 400 questions (days of laptop); dev only (no held-out number); a smaller
+or hosted model (another model, or another bill).

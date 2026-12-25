@@ -25,7 +25,7 @@ uv run tieout-mcp                        # the MCP server on stdio (what .mcp.js
 uv run tieout eval run --split dev --limit 10 --no-verify  # graded eval run; caps: $1 run, $0.10/q
 uv run tieout eval report <run_id> [--against <run_id>]    # metrics, 95% intervals, paired deltas
 uv run tieout eval matrix <run_id>... --out <file> --plot <stem>  # ablation table, Pareto plot
-                                         # --kind, --exclude; judged accuracy needs --judge-validated
+                                         # --kind, --exclude, --shared, --judge-validated
 uv run python scripts/judge_labels.py sheet <run_id>...  # 40 judged answers to label by hand
 uv run python scripts/judge_labels.py agreement <run_id>...  # the judge against the labels
 uv run python scripts/build_xbrl_set.py --check  # rebuild TieOut-XBRL in memory, compare (needs .env)
@@ -100,8 +100,8 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - **Unicode in source.** Write non-ASCII characters as `\N{NAME}` escapes (`\N{EM DASH}`), so
   ruff's ambiguous-character checks stay quiet and diffs stay readable.
 - **Comparable runs.** Runs compared with each other use `TIEOUT_SEC_PINNED=true`, so they read
-  the SEC responses already cached (decision 051), and the same items: `data` in a run's config
-  is the hash of the whole split, so it does not tell a `--limit` run from a full one.
+  the SEC responses already cached (decision 051), and the same items: `eval matrix` refuses a
+  `--limit` run next to a full one unless `--shared` keeps the questions both have.
 - **Held-out data.** Test splits (TieOut-XBRL test, all of FinanceBench) run only as final runs
   Diego approved, once per configuration; never tune anything on them. Never edit
   `evals/data/tieout_xbrl/test.*` by hand: rebuild with the script, and record a rebuild that
