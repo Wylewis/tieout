@@ -1,0 +1,2359 @@
+{
+ "model": "anthropic:claude-haiku-5-5",
+ "recorded": "2026-12-26",
+ "answers": [
+  {
+   "id": "aapl-growth",
+   "ticker": "AAPL",
+   "company": "Apple",
+   "question": "How much did Apple's revenue grow in fiscal 2026, and what was its net margin?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Apple's revenue in fiscal 2026 (ended September 26, 2026) was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", up "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " from "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " in fiscal 2025. Net income attributable to Apple was "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": ", a net margin of "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$478,834 million",
+     "status": "verified_xbrl",
+     "message": "AAPL reported 478,834,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026 (2025-09-28..2026-09-26) (10-K filed 2026-11-03); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-09-28..2026-09-26), 10-K filed 2026-11-03",
+     "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "15.1%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 15.059797; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: pct_change(rev25, rev26); rev25 = 416,161,000,000, rev26 = 478,834,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(rev25, rev26)",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "$416,161 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-09-29..2025-09-27), 10-K filed 2026-11-03",
+       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "$478,834 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-09-28..2026-09-26), 10-K filed 2026-11-03",
+       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "text": "$416,161 million",
+     "status": "verified_xbrl",
+     "message": "AAPL reported 416,161,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025 (2024-09-29..2025-09-27) (10-K filed 2026-11-03); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-09-29..2025-09-27), 10-K filed 2026-11-03",
+     "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "$132,175 million",
+     "status": "verified_xbrl",
+     "message": "AAPL reported 132,175,000,000 USD for us-gaap:NetIncomeLoss FY2026 (2025-09-28..2026-09-26) (10-K filed 2026-11-03); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetIncomeLoss, FY2026 (2025-09-28..2026-09-26), 10-K filed 2026-11-03",
+     "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 5,
+     "text": "27.6%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 27.603512; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: ni / rev * 100; ni = 132,175,000,000, rev = 478,834,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "ni / rev * 100",
+     "inputs": [
+      {
+       "name": "ni",
+       "text": "$132,175 million",
+       "source": "us-gaap:NetIncomeLoss, FY2026 (2025-09-28..2026-09-26), 10-K filed 2026-11-03",
+       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm"
+      },
+      {
+       "name": "rev",
+       "text": "$478,834 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-09-28..2026-09-26), 10-K filed 2026-11-03",
+       "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 7.8,
+   "usd": "0.001891640",
+   "tool_calls": 6,
+   "review": null
+  },
+  {
+   "id": "aapl-iphone",
+   "ticker": "AAPL",
+   "company": "Apple",
+   "question": "¿Cuánto vendió Apple en iPhone y cuánto en servicios en el ejercicio fiscal 2026?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "En el ejercicio fiscal 2026 (cerrado el 26 de septiembre de 2026), Apple vendió "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " en iPhone y "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " en servicios, según la tabla de ventas netas por categoría de su 10-K."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "254.098 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320193:0000320193-26-000026 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-11-03, Item 8, table T18",
+     "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+     "excerpt": "[Table T18] The following table shows disaggregated net sales, as well as the portion of total net sales that was previously deferred, for 2026, 2025 and 2024 (in millions): | iPhone | $254,098 | $209,586 | $201,183",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "123.301 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320193:0000320193-26-000026 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-11-03, Item 8, table T13",
+     "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+     "excerpt": "[Table T13] (In millions, except number of shares, which are reflected in thousands, and per-share amounts) | Services | 123,301 | 109,158 | 96,169",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "{f1} = $254,098 million: unverifiable (contradicted). AAPL reported 478,834,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026 (2025-09-28..2026-09-26) (10-K filed 2026-11-03); the figure reads 254,098,000,000 (within 500,000).",
+    "{f2} = $123,301 million: unverifiable (contradicted). AAPL reported 478,834,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026 (2025-09-28..2026-09-26) (10-K filed 2026-11-03); the figure reads 123,301,000,000 (within 500,000)."
+   ],
+   "seconds": 18.0,
+   "usd": "0.001668925",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "msft-margin",
+   "ticker": "MSFT",
+   "company": "Microsoft",
+   "question": "What was Microsoft's operating margin in fiscal 2026, and how does it compare with fiscal 2025?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Microsoft's operating margin in fiscal 2026 (year ended June 30, 2026) was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ": operating income of "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " on revenue of "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ". In fiscal 2025 it was "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": ": operating income of "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": " on revenue of "
+    },
+    {
+     "figure": 6
+    },
+    {
+     "text": ". The margin therefore rose by "
+    },
+    {
+     "figure": 7
+    },
+    {
+     "text": " year over year."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "46.78%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 46.780818; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: oi26 / rev26 * 100; oi26 = 155,237,000,000, rev26 = 331,839,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "oi26 / rev26 * 100",
+     "inputs": [
+      {
+       "name": "oi26",
+       "text": "$155,237 million",
+       "source": "us-gaap:OperatingIncomeLoss, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "$331,839 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "text": "$155,237 million",
+     "status": "verified_xbrl",
+     "message": "MSFT reported 155,237,000,000 USD for us-gaap:OperatingIncomeLoss FY2026 (2025-07-01..2026-06-30) (10-K filed 2026-07-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:OperatingIncomeLoss, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "$331,839 million",
+     "status": "verified_xbrl",
+     "message": "MSFT reported 331,839,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026 (2025-07-01..2026-06-30) (10-K filed 2026-07-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "45.62%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 45.621956; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: oi25 / rev25 * 100; oi25 = 128,528,000,000, rev25 = 281,724,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "oi25 / rev25 * 100",
+     "inputs": [
+      {
+       "name": "oi25",
+       "text": "$128,528 million",
+       "source": "us-gaap:OperatingIncomeLoss, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      },
+      {
+       "name": "rev25",
+       "text": "$281,724 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "text": "$128,528 million",
+     "status": "verified_xbrl",
+     "message": "MSFT reported 128,528,000,000 USD for us-gaap:OperatingIncomeLoss FY2025 (2024-07-01..2025-06-30) (10-K filed 2026-07-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:OperatingIncomeLoss, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 6,
+     "text": "$281,724 million",
+     "status": "verified_xbrl",
+     "message": "MSFT reported 281,724,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025 (2024-07-01..2025-06-30) (10-K filed 2026-07-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 7,
+     "text": "1.16 percentage points",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 1.158862; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: (oi26 / rev26 - oi25 / rev25) * 100; oi26 = 155,237,000,000, rev26 = 331,839,000,000, oi25 = 128,528,000,000, rev25 = 281,724,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "(oi26 / rev26 - oi25 / rev25) * 100",
+     "inputs": [
+      {
+       "name": "oi26",
+       "text": "$155,237 million",
+       "source": "us-gaap:OperatingIncomeLoss, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "$331,839 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-07-01..2026-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      },
+      {
+       "name": "oi25",
+       "text": "$128,528 million",
+       "source": "us-gaap:OperatingIncomeLoss, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      },
+      {
+       "name": "rev25",
+       "text": "$281,724 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-07-01..2025-06-30), 10-K filed 2026-07-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/0001193125-26-323660-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [
+    "{f1} is in the answer but not declared in figures.",
+    "{f3} is in the answer but not declared in figures.",
+    "{f4} is in the answer but not declared in figures.",
+    "{f2} is in the answer but not declared in figures.",
+    "{f5} is in the answer but not declared in figures.",
+    "{f6} is in the answer but not declared in figures.",
+    "{f7} is in the answer but not declared in figures.",
+    "'46.78%' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$155,237 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$331,839 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'45.62%' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$128,528 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$281,724 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$155,237 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$331,839 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$128,528 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$281,724 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'1.16' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$155,237 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$331,839 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$128,528 million' is written into the answer as digits: make it a placeholder and declare it.",
+    "'$281,724 million' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 16.9,
+   "usd": "0.003393880",
+   "tool_calls": 8,
+   "review": null
+  },
+  {
+   "id": "msft-cloud",
+   "ticker": "MSFT",
+   "company": "Microsoft",
+   "question": "How much revenue did Microsoft Cloud generate in fiscal 2026?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Microsoft Cloud revenue was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " in fiscal year 2026 (ended June 30, 2026), an increase of "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " from "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " in fiscal 2025."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$214.4 billion",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 789019:0001193125-26-323660 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-29, Item 8",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+     "excerpt": "...crosoft Cloud revenue, which includes Microsoft 365 Commercial cloud, Azure and other cloud services, the commercial portion of LinkedIn, and Dynamics 365, was $214.4 billion, $168.9 billion, and $137.7 billion in fiscal years 2026, 2025, and 2024, respectively. These amounts are included in Server products and cloud services, Micro...",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "27%",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 789019:0001193125-26-323660 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-29, Item 7",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+     "excerpt": "Microsoft Cloud revenue increased 27% to $214.4 billion.",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "$168.9 billion",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 789019:0001193125-26-323660 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-29, Item 8",
+     "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+     "excerpt": "...venue, which includes Microsoft 365 Commercial cloud, Azure and other cloud services, the commercial portion of LinkedIn, and Dynamics 365, was $214.4 billion, $168.9 billion, and $137.7 billion in fiscal years 2026, 2025, and 2024, respectively. These amounts are included in Server products and cloud services, Microsoft 365 Commerc...",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "'27%' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 22.7,
+   "usd": "0.001655255",
+   "tool_calls": 3,
+   "review": null
+  },
+  {
+   "id": "nvda-cagr",
+   "ticker": "NVDA",
+   "company": "NVIDIA",
+   "question": "¿Cuál fue la tasa de crecimiento anual compuesta de los ingresos de NVIDIA entre los ejercicios fiscales 2023 y 2026?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "La tasa de crecimiento anual compuesta (TCAC) de los ingresos de NVIDIA entre el ejercicio fiscal 2023 ("
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ") y el ejercicio fiscal 2026 ("
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": ") fue de aproximadamente "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " anual en los tres años del periodo."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "26.974 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "NVDA reported 26,974,000,000 USD for us-gaap:Revenues FY2023 (2022-01-31..2023-01-29) (10-K filed 2025-02-26); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2023 (2022-01-31..2023-01-29), 10-K filed 2025-02-26",
+     "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/0001045810-25-000023-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "215.938 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "NVDA reported 215,938,000,000 USD for us-gaap:Revenues FY2026 (2025-01-27..2026-01-25) (10-K filed 2026-02-25); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2026 (2025-01-27..2026-01-25), 10-K filed 2026-02-25",
+     "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "100,05 %",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 100.045095; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: cagr(rev23, rev26, 3); rev23 = 26,974,000,000, rev26 = 215,938,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "cagr(rev23, rev26, 3)",
+     "inputs": [
+      {
+       "name": "rev23",
+       "text": "26.974 millones de dólares",
+       "source": "us-gaap:Revenues, FY2023 (2022-01-31..2023-01-29), 10-K filed 2025-02-26",
+       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000023/0001045810-25-000023-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "215.938 millones de dólares",
+       "source": "us-gaap:Revenues, FY2026 (2025-01-27..2026-01-25), 10-K filed 2026-02-25",
+       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 6.3,
+   "usd": "0.001322105",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "nvda-datacenter",
+   "ticker": "NVDA",
+   "company": "NVIDIA",
+   "question": "What share of NVIDIA's fiscal 2026 revenue came from Data Center?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Data Center revenue was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " of NVIDIA's total fiscal 2026 revenue of "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " (fiscal year ended January 25, 2026), or "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$193,737 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1045810:0001045810-26-000021 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-25, Item 8, table T50",
+     "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+     "excerpt": "[Table T50] The following table summarizes revenue by specialized markets: | Data Center | $193,737 | $115,186 | $47,525",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$215,938 million",
+     "status": "verified_xbrl",
+     "message": "NVDA reported 215,938,000,000 USD for us-gaap:Revenues FY2026 (2025-01-27..2026-01-25) (10-K filed 2026-02-25); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2026 (2025-01-27..2026-01-25), 10-K filed 2026-02-25",
+     "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "89.7%",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: 89.718808; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: dc / rev * 100; dc = 193,737,000,000, rev = 215,938,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "dc / rev * 100",
+     "inputs": [
+      {
+       "name": "dc",
+       "text": "$193,737 million",
+       "source": "10-K filed 2026-02-25, Item 8, table T50",
+       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+      },
+      {
+       "name": "rev",
+       "text": "$215,938 million",
+       "source": "us-gaap:Revenues, FY2026 (2025-01-27..2026-01-25), 10-K filed 2026-02-25",
+       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/0001045810-26-000021-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 10.3,
+   "usd": "0.001847580",
+   "tool_calls": 6,
+   "review": null
+  },
+  {
+   "id": "googl-rd",
+   "ticker": "GOOGL",
+   "company": "Alphabet",
+   "question": "How much did Alphabet spend on research and development in 2025, and what share of its revenue was that?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Alphabet spent "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " on research and development in 2025, which was "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " of its total revenue of "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$61,087 million",
+     "status": "verified_xbrl",
+     "message": "GOOGL reported 61,087,000,000 USD for us-gaap:ResearchAndDevelopmentExpense FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-05); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:ResearchAndDevelopmentExpense, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-05",
+     "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/0001652044-26-000018-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "15.2%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 15.164236; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: rd / rev * 100; rd = 61,087,000,000, rev = 402,836,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "rd / rev * 100",
+     "inputs": [
+      {
+       "name": "rd",
+       "text": "$61,087 million",
+       "source": "us-gaap:ResearchAndDevelopmentExpense, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-05",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/0001652044-26-000018-index.htm"
+      },
+      {
+       "name": "rev",
+       "text": "$402,836 million",
+       "source": "us-gaap:Revenues, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-05",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/0001652044-26-000018-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "text": "$402,836 million",
+     "status": "verified_xbrl",
+     "message": "GOOGL reported 402,836,000,000 USD for us-gaap:Revenues FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-05); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-05",
+     "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/0001652044-26-000018-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [],
+   "seconds": 3.9,
+   "usd": "0.000704705",
+   "tool_calls": 3,
+   "review": null
+  },
+  {
+   "id": "googl-cloud",
+   "ticker": "GOOGL",
+   "company": "Alphabet",
+   "question": "¿Cuántos ingresos generó Google Cloud en 2025 y cuánto crecieron frente a 2024?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "En 2025, Google Cloud generó ingresos por "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " según el 10-K de Alphabet correspondiente a 2025. Frente a los "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " de 2024, supone un aumento de "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " (unos "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": " de crecimiento; el MD&A lo redondea a "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": ")."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "58.705 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1652044:0001652044-26-000018 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-05, Item 8, table T24",
+     "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+     "excerpt": "[Table T24] The following table presents revenues disaggregated by type (in millions): | Google Cloud | 33,088 | 43,229 | 58,705",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "43.229 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1652044:0001652044-26-000018 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-05, Item 8, table T24",
+     "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+     "excerpt": "[Table T24] The following table presents revenues disaggregated by type (in millions): | Google Cloud | 33,088 | 43,229 | 58,705",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "15.476 millones de dólares",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: 15,476,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: rev25 - rev24; rev25 = 58,705,000,000, rev24 = 43,229,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "rev25 - rev24",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "58.705 millones de dólares",
+       "source": "10-K filed 2026-02-05, Item 8, table T24",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+      },
+      {
+       "name": "rev24",
+       "text": "43.229 millones de dólares",
+       "source": "10-K filed 2026-02-05, Item 8, table T24",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "text": "35,8 %",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: 35.800042; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: (rev25 - rev24) / rev24 * 100; rev25 = 58,705,000,000, rev24 = 43,229,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "(rev25 - rev24) / rev24 * 100",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "58.705 millones de dólares",
+       "source": "10-K filed 2026-02-05, Item 8, table T24",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+      },
+      {
+       "name": "rev24",
+       "text": "43.229 millones de dólares",
+       "source": "10-K filed 2026-02-05, Item 8, table T24",
+       "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm"
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "text": "36 %",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1652044:0001652044-26-000018 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-05, Item 7",
+     "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+     "excerpt": "...r over year, primarily driven by an increase in Google Services revenues of $37.8 billion, or 12%, and an increase in Google Cloud revenues of $15.5 billion, or 36%.",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "{f1} = $58,705 million: unverifiable (invalid_claim). unrecognized concept 'Google Cloud revenues': use a metric name or a concept like us-gaap:Revenues",
+    "{f3} = $15,476 million: unverifiable (no_evidence). Nothing to check the figure against. Hint: Give a concept and period to check it against XBRL, or the filing_id (and item) it is quoted from.",
+    "'36%' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 12.6,
+   "usd": "0.00219742",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "amzn-aws",
+   "ticker": "AMZN",
+   "company": "Amazon",
+   "question": "What were the sales and the operating income of AWS in 2025?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "In 2025, AWS (Amazon's Amazon Web Services segment) reported net sales of "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " and operating income of "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": ", up "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " in sales from "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": " in 2024."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$128,725 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1018724:0001018724-26-000004 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-06, Item 8, table T49",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+     "excerpt": "[Table T49] Information on reportable segments and reconciliation to consolidated net income is as follows (in millions): | Net sales | $90,757 | $107,556 | $128,725",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$45,606 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1018724:0001018724-26-000004 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-06, Item 8, table T49",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+     "excerpt": "[Table T49] Information on reportable segments and reconciliation to consolidated net income is as follows (in millions): | Operating income | $24,631 | $39,834 | $45,606",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "20%",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1018724:0001018724-26-000004 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-06, Item 7",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+     "excerpt": "AWS sales increased 20% in 2025, compared to the prior year. The sales growth primarily reflects increased customer usage, partially offset by pricing changes primarily driven by long...",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "$107,556 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1018724:0001018724-26-000004 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-06, Item 8, table T49",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm",
+     "excerpt": "[Table T49] Information on reportable segments and reconciliation to consolidated net income is as follows (in millions): | Net sales | $90,757 | $107,556 | $128,725",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "'20%' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 22.1,
+   "usd": "0.001500810",
+   "tool_calls": 3,
+   "review": null
+  },
+  {
+   "id": "amzn-cash",
+   "ticker": "AMZN",
+   "company": "Amazon",
+   "question": "¿Cuál fue el flujo de efectivo operativo de Amazon en 2025 y cuánto cambió frente a 2024?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "El flujo de efectivo neto proveniente de actividades operativas de Amazon fue de "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " en 2025, frente a "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " en 2024: un aumento de "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ", es decir, un crecimiento de "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "139.514 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "AMZN reported 139,514,000,000 USD for us-gaap:NetCashProvidedByUsedInOperatingActivities FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-06); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-06",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "115.877 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "AMZN reported 115,877,000,000 USD for us-gaap:NetCashProvidedByUsedInOperatingActivities FY2024 (2024-01-01..2024-12-31) (10-K filed 2026-02-06); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-06",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "23.637 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 23,637,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: cfo25 - cfo24; cfo25 = 139,514,000,000, cfo24 = 115,877,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "cfo25 - cfo24",
+     "inputs": [
+      {
+       "name": "cfo25",
+       "text": "139.514 millones de dólares",
+       "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-06",
+       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm"
+      },
+      {
+       "name": "cfo24",
+       "text": "115.877 millones de dólares",
+       "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-06",
+       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "text": "20,4 %",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 20.398353; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: pct_change(cfo24, cfo25); cfo24 = 115,877,000,000, cfo25 = 139,514,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(cfo24, cfo25)",
+     "inputs": [
+      {
+       "name": "cfo24",
+       "text": "115.877 millones de dólares",
+       "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-06",
+       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm"
+      },
+      {
+       "name": "cfo25",
+       "text": "139.514 millones de dólares",
+       "source": "us-gaap:NetCashProvidedByUsedInOperatingActivities, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-06",
+       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 5.8,
+   "usd": "0.000954030",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "meta-q3",
+   "ticker": "META",
+   "company": "Meta",
+   "question": "What was Meta's revenue in the third quarter of 2026, and how much did it grow from a year earlier?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Meta's revenue in the third quarter of 2026 (July 1 to September 30, 2026) was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", up "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " from "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " in the third quarter of 2025."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$64,601 million",
+     "status": "verified_xbrl",
+     "message": "META reported 64,601,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax Q3 FY2026 (2026-07-01..2026-09-30) (10-Q filed 2026-10-22); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, Q3 FY2026 (2026-07-01..2026-09-30), 10-Q filed 2026-10-22",
+     "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/0001628280-26-066773-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "26.1%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 26.070411; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: pct_change(rev25, rev26); rev25 = 51,242,000,000, rev26 = 64,601,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(rev25, rev26)",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "$51,242 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, Q3 FY2025 (2025-07-01..2025-09-30), 10-Q filed 2026-10-22",
+       "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/0001628280-26-066773-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "$64,601 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, Q3 FY2026 (2026-07-01..2026-09-30), 10-Q filed 2026-10-22",
+       "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/0001628280-26-066773-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "text": "$51,242 million",
+     "status": "verified_xbrl",
+     "message": "META reported 51,242,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax Q3 FY2025 (2025-07-01..2025-09-30) (10-Q filed 2026-10-22); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, Q3 FY2025 (2025-07-01..2025-09-30), 10-Q filed 2026-10-22",
+     "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/0001628280-26-066773-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [],
+   "seconds": 5.6,
+   "usd": "0.001257070",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "meta-2027",
+   "ticker": "META",
+   "company": "Meta",
+   "question": "What was Meta's revenue in fiscal 2027?",
+   "lang": "en",
+   "outcome": "declined",
+   "body": [
+    {
+     "text": "I can't answer this with figures backed by the filings. Meta's fiscal 2027 (ending December 31, 2027) has not been reported. Searching Meta's filings for fiscal year 2027 returned no filings, and the revenue XBRL concept has no FY2027 value."
+    }
+   ],
+   "reason": "Meta's fiscal 2027 (ending December 31, 2027) has not been reported. Searching Meta's filings for fiscal year 2027 returned no filings, and the revenue XBRL concept has no FY2027 value.",
+   "figures": [],
+   "sent_back": [],
+   "seconds": 3.6,
+   "usd": "0.000504415",
+   "tool_calls": 2,
+   "review": null
+  },
+  {
+   "id": "ko-income",
+   "ticker": "KO",
+   "company": "Coca-Cola",
+   "question": "By how much did Coca-Cola's net income change from 2024 to 2025?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Coca-Cola's net income attributable to the company rose by "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", or "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": ", from "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " in 2024 to "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": " in 2025."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$2,476 million",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 2,476,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: ni25 - ni24; ni25 = 13,107,000,000, ni24 = 10,631,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "ni25 - ni24",
+     "inputs": [
+      {
+       "name": "ni25",
+       "text": "$13,107 million",
+       "source": "us-gaap:NetIncomeLoss, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-20",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm"
+      },
+      {
+       "name": "ni24",
+       "text": "$10,631 million",
+       "source": "us-gaap:NetIncomeLoss, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-20",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "text": "23.3%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 23.290377; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: pct_change(ni24, ni25); ni24 = 10,631,000,000, ni25 = 13,107,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(ni24, ni25)",
+     "inputs": [
+      {
+       "name": "ni24",
+       "text": "$10,631 million",
+       "source": "us-gaap:NetIncomeLoss, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-20",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm"
+      },
+      {
+       "name": "ni25",
+       "text": "$13,107 million",
+       "source": "us-gaap:NetIncomeLoss, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-20",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "text": "$10,631 million",
+     "status": "verified_xbrl",
+     "message": "KO reported 10,631,000,000 USD for us-gaap:NetIncomeLoss FY2024 (2024-01-01..2024-12-31) (10-K filed 2026-02-20); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetIncomeLoss, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-02-20",
+     "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "$13,107 million",
+     "status": "verified_xbrl",
+     "message": "KO reported 13,107,000,000 USD for us-gaap:NetIncomeLoss FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-20); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetIncomeLoss, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-20",
+     "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/0001628280-26-010047-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [],
+   "seconds": 5.0,
+   "usd": "0.000882885",
+   "tool_calls": 4,
+   "review": null
+  },
+  {
+   "id": "ko-current",
+   "ticker": "KO",
+   "company": "Coca-Cola",
+   "question": "¿Cuál era la razón corriente de Coca-Cola al cierre de 2025?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "La razón corriente de The Coca-Cola Company al 31 de diciembre de 2025 era de "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " veces, calculada como activos corrientes totales de "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " divididos entre pasivos corrientes totales de "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ", según el balance del Formulario 10-K presentado el 20 de febrero de 2026."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "1,46",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 1.458766; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: ca / cl; ca = 31,044,000,000, cl = 21,281,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "ca / cl",
+     "inputs": [
+      {
+       "name": "ca",
+       "text": "31.044 millones de dólares",
+       "source": "us-gaap:AssetsCurrent, FY2025 (as of 2025-12-31), 10-Q filed 2026-10-28",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/0001628280-26-067844-index.htm"
+      },
+      {
+       "name": "cl",
+       "text": "21.281 millones de dólares",
+       "source": "us-gaap:LiabilitiesCurrent, FY2025 (as of 2025-12-31), 10-Q filed 2026-10-28",
+       "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/0001628280-26-067844-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "text": "31.044 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "KO reported 31,044,000,000 USD for us-gaap:AssetsCurrent FY2025 (as of 2025-12-31) (10-Q filed 2026-10-28); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:AssetsCurrent, FY2025 (as of 2025-12-31), 10-Q filed 2026-10-28",
+     "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/0001628280-26-067844-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "21.281 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "KO reported 21,281,000,000 USD for us-gaap:LiabilitiesCurrent FY2025 (as of 2025-12-31) (10-Q filed 2026-10-28); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:LiabilitiesCurrent, FY2025 (as of 2025-12-31), 10-Q filed 2026-10-28",
+     "url": "https://www.sec.gov/Archives/edgar/data/21344/000162828026067844/0001628280-26-067844-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [],
+   "seconds": 6.7,
+   "usd": "0.001344285",
+   "tool_calls": 6,
+   "review": null
+  },
+  {
+   "id": "wmt-amzn",
+   "ticker": "WMT",
+   "company": "Walmart",
+   "question": "Which company had the higher revenue in its latest fiscal year, Walmart or Amazon, and by how much?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Amazon had the higher revenue in its latest fiscal year. Amazon's fiscal 2025 (year ended December 31, 2025) revenue was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", while Walmart's fiscal 2026 (year ended January 31, 2026) total revenues were "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": ". Amazon's revenue was higher by "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$716,924 million",
+     "status": "verified_xbrl",
+     "message": "AMZN reported 716,924,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-06); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-06",
+     "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$713,163 million",
+     "status": "verified_xbrl",
+     "message": "WMT reported 713,163,000,000 USD for us-gaap:Revenues FY2026 (2025-02-01..2026-01-31) (10-K filed 2026-03-13); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2026 (2025-02-01..2026-01-31), 10-K filed 2026-03-13",
+     "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/0000104169-26-000055-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "$3,761 million",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 3,761,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: amzn - wmt; amzn = 716,924,000,000, wmt = 713,163,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "amzn - wmt",
+     "inputs": [
+      {
+       "name": "amzn",
+       "text": "$716,924 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-06",
+       "url": "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/0001018724-26-000004-index.htm"
+      },
+      {
+       "name": "wmt",
+       "text": "$713,163 million",
+       "source": "us-gaap:Revenues, FY2026 (2025-02-01..2026-01-31), 10-K filed 2026-03-13",
+       "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/0000104169-26-000055-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 7.3,
+   "usd": "0.001779540",
+   "tool_calls": 5,
+   "review": null
+  },
+  {
+   "id": "wmt-stores",
+   "ticker": "WMT",
+   "company": "Walmart",
+   "question": "¿Cuántas tiendas operaba Walmart en Estados Unidos al cierre del ejercicio fiscal 2026?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Al cierre del ejercicio fiscal 2026 (31 de enero de 2026), el segmento Walmart U.S. operaba "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " tiendas en Estados Unidos, incluidos todos los estados, el Distrito de Columbia y Puerto Rico. Si se suman también los "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " clubes de Sam's Club U.S., el total de unidades minoristas en Estados Unidos asciende a "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": "."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "4.611",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 104169:0000104169-26-000055 (item 1); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-03-13, Item 1",
+     "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm",
+     "excerpt": "Walmart U.S. is our largest segment and operates 4,611 stores in the U.S., including in all 50 states, Washington D.C. and Puerto Rico. Walmart U.S. is a mass merchandiser of consumer products, operating under the ...",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "601",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 104169:0000104169-26-000055 (item 2); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-03-13, Item 2, table T3",
+     "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm",
+     "excerpt": "[Table T3] As of January 31, 2026(1), information on our retail units for Walmart U.S., Sam's Club U.S. and Walmart International is summarized as follows: | Sam's Club U.S. | 601 | 80,502 | 94,000 | 168,000 | 134,000",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "5.212",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 104169:0000104169-26-000055 (item 2); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-03-13, Item 2, table T3",
+     "url": "https://www.sec.gov/Archives/edgar/data/104169/000010416926000055/wmt-20260131.htm",
+     "excerpt": "[Table T3] As of January 31, 2026(1), information on our retail units for Walmart U.S., Sam's Club U.S. and Walmart International is summarized as follows: | U.S. Total | 5,212 | 779,210",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "{f1} = 4,611 stores: unverifiable (unparseable). cannot read 'stores' in '4,611 stores' Hint: Pass the figure alone, as written: '$391.0 billion', '$391,035 million', '(1,234)', '12.5%', '$6.08 per share', '391.035 millones de dolares', '391,0 mil millones'.",
+    "{f2} = 601 clubs: unverifiable (unparseable). cannot read 'clubs' in '601 clubs' Hint: Pass the figure alone, as written: '$391.0 billion', '$391,035 million', '(1,234)', '12.5%', '$6.08 per share', '391.035 millones de dolares', '391,0 mil millones'.",
+    "{f3} = 5,212 units: unverifiable (unparseable). cannot read 'units' in '5,212 units' Hint: Pass the figure alone, as written: '$391.0 billion', '$391,035 million', '(1,234)', '12.5%', '$6.08 per share', '391.035 millones de dolares', '391,0 mil millones'."
+   ],
+   "seconds": 9.1,
+   "usd": "0.001467315",
+   "tool_calls": 2,
+   "review": null
+  },
+  {
+   "id": "jnj-pfe",
+   "ticker": "JNJ",
+   "company": "Johnson & Johnson",
+   "question": "Who spent more on research and development in 2025, Johnson & Johnson or Pfizer?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Johnson & Johnson spent more on research and development in 2025. J&J reported total R&D expense of "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", against "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " for Pfizer's R&D expenses ("
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ") plus acquired in-process R&D ("
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": "), which together come to "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": ". J&J's figure includes its acquired in-process R&D, so the comparison is like-for-like."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$14,665 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 200406:0000200406-26-000016 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-11, Item 7, table T9",
+     "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/jnj-20251228.htm",
+     "excerpt": "[Table T9] Research and development expense by segment of business was as follows: | Total research and development expense | $14,665 | 15.6% | $17,232 | 19.4%",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$14,665 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 200406:0000200406-26-000016 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-11, Item 7, table T9",
+     "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/jnj-20251228.htm",
+     "excerpt": "[Table T9] Research and development expense by segment of business was as follows: | Total research and development expense | $14,665 | 15.6% | $17,232 | 19.4%",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "$10,437 million",
+     "status": "verified_xbrl",
+     "message": "PFE reported 10,437,000,000 USD for us-gaap:ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-26); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-26",
+     "url": "https://www.sec.gov/Archives/edgar/data/78003/000007800326000026/0000078003-26-000026-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "$1,613 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 78003:0000078003-26-000026 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-26, Item 7, table T16",
+     "url": "https://www.sec.gov/Archives/edgar/data/78003/000007800326000026/pfe-20251231.htm",
+     "excerpt": "[Table T16] Costs and Expenses | Acquired in-process research and development expenses | 1,613 | 108 | 194 | * | (44)",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 5,
+     "text": "$12,050 million",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: 12,050,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: a + b; a = 10,437,000,000, b = 1,613,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "a + b",
+     "inputs": [
+      {
+       "name": "a",
+       "text": "$10,437 million",
+       "source": "us-gaap:ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-26",
+       "url": "https://www.sec.gov/Archives/edgar/data/78003/000007800326000026/0000078003-26-000026-index.htm"
+      },
+      {
+       "name": "b",
+       "text": "$1,613 million",
+       "source": "10-K filed 2026-02-26, Item 7, table T16",
+       "url": "https://www.sec.gov/Archives/edgar/data/78003/000007800326000026/pfe-20251231.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 14.3,
+   "usd": "0.002566890",
+   "tool_calls": 7,
+   "review": {
+    "note": "The conclusion is right, the sentence is not. It gives $14,665 million twice: that is Johnson & Johnson's figure, and it says nothing about Pfizer, whose total is the $12,050 million at the end. The verifier passed it because each figure is true. It checks figures, not sentences."
+   }
+  },
+  {
+   "id": "jnj-eps",
+   "ticker": "JNJ",
+   "company": "Johnson & Johnson",
+   "question": "What was Johnson & Johnson's diluted earnings per share in 2025 and in 2024?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Johnson & Johnson's diluted earnings per share were "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " in 2025 and "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " in 2024."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$11.03 per share",
+     "status": "verified_xbrl",
+     "message": "JNJ reported 11.03 USD/shares for us-gaap:EarningsPerShareDiluted FY2025 (2024-12-30..2025-12-28) (10-K filed 2026-02-11); the figure agrees at its precision (within 0.005).",
+     "source": "us-gaap:EarningsPerShareDiluted, FY2025 (2024-12-30..2025-12-28), 10-K filed 2026-02-11",
+     "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/0000200406-26-000016-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$5.79 per share",
+     "status": "verified_xbrl",
+     "message": "JNJ reported 5.79 USD/shares for us-gaap:EarningsPerShareDiluted FY2024 (2024-01-01..2024-12-29) (10-K filed 2026-02-11); the figure agrees at its precision (within 0.005).",
+     "source": "us-gaap:EarningsPerShareDiluted, FY2024 (2024-01-01..2024-12-29), 10-K filed 2026-02-11",
+     "url": "https://www.sec.gov/Archives/edgar/data/200406/000020040626000016/0000200406-26-000016-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [],
+   "seconds": 3.1,
+   "usd": "0.000518170",
+   "tool_calls": 2,
+   "review": null
+  },
+  {
+   "id": "jpm-gross",
+   "ticker": "JPM",
+   "company": "JPMorgan Chase",
+   "question": "What was JPMorgan Chase's gross margin in 2025?",
+   "lang": "en",
+   "outcome": "declined",
+   "body": [
+    {
+     "text": "I can't answer this with figures backed by the filings. JPMorgan Chase's 2025 Form 10-K (filing 0001628280-26-008131) reports no gross margin, cost of sales or gross profit. A bank's income statement does not carry these lines, so no gross margin can be taken from the filing."
+    }
+   ],
+   "reason": "JPMorgan Chase's 2025 Form 10-K (filing 0001628280-26-008131) reports no gross margin, cost of sales or gross profit. A bank's income statement does not carry these lines, so no gross margin can be taken from the filing.",
+   "figures": [],
+   "sent_back": [],
+   "seconds": 10.9,
+   "usd": "0.001059855",
+   "tool_calls": 2,
+   "review": null
+  },
+  {
+   "id": "jpm-roe",
+   "ticker": "JPM",
+   "company": "JPMorgan Chase",
+   "question": "¿Cuál fue la utilidad neta de JPMorgan Chase en 2025 y qué porcentaje de su patrimonio al cierre del año representa?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "La utilidad neta de JPMorgan Chase en 2025 fue de "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " millones de dólares. Al cierre del año, su patrimonio total de los accionistas era de "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " millones de dólares, de modo que la utilidad neta representa aproximadamente el "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " del patrimonio (utilidad neta dividida entre el patrimonio total al 31 de diciembre de 2025). Como referencia, el banco reportó un retorno sobre el capital común (ROE) de "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": " para 2025."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "57.048 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "JPM reported 57,048,000,000 USD for us-gaap:NetIncomeLoss FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-02-13); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:NetIncomeLoss, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-13",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/0001628280-26-008131-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "362.438 millones de dólares",
+     "status": "verified_xbrl",
+     "message": "JPM reported 362,438,000,000 USD for us-gaap:StockholdersEquity FY2025 (as of 2025-12-31) (10-Q filed 2026-11-03); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:StockholdersEquity, FY2025 (as of 2025-12-31), 10-Q filed 2026-11-03",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026069523/0001628280-26-069523-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "15,74 %",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 15.740071; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: ni / eq * 100; ni = 57,048,000,000, eq = 362,438,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "ni / eq * 100",
+     "inputs": [
+      {
+       "name": "ni",
+       "text": "57.048 millones de dólares",
+       "source": "us-gaap:NetIncomeLoss, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-02-13",
+       "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/0001628280-26-008131-index.htm"
+      },
+      {
+       "name": "eq",
+       "text": "362.438 millones de dólares",
+       "source": "us-gaap:StockholdersEquity, FY2025 (as of 2025-12-31), 10-Q filed 2026-11-03",
+       "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026069523/0001628280-26-069523-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "text": "17 %",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 19617:0001628280-26-008131 (item 15); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-02-13, Item 15, table T11",
+     "url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
+     "excerpt": "[Table T11] THREE-YEAR SUMMARY OF CONSOLIDATED FINANCIAL HIGHLIGHTS (unaudited) | Return on common equity (“ROE”) | 17% | 18% | 17%",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "'17%' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 15.2,
+   "usd": "0.002702215",
+   "tool_calls": 6,
+   "review": {
+    "note": "The figures are right. The unit is written twice (\"millones de dólares millones de dólares\") because the model repeated it after the placeholder."
+   }
+  },
+  {
+   "id": "nke-inventory",
+   "ticker": "NKE",
+   "company": "Nike",
+   "question": "How did Nike's revenue and inventories change in fiscal 2026?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "In fiscal 2026 (ended May 31, 2026), NIKE, Inc. revenues were essentially flat: "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", compared with "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " in fiscal 2025, an increase of "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": " as reported. On a currency-neutral basis, revenues changed by "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": ", primarily due to lower revenues in Greater China, Converse and EMEA. Inventories as of May 31, 2026 were "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": ", compared with "
+    },
+    {
+     "figure": 6
+    },
+    {
+     "text": " a year earlier, a change of "
+    },
+    {
+     "figure": 7
+    },
+    {
+     "text": ", which the company describes as flat, reflecting higher units offset by product mix."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "$46,398 million",
+     "status": "verified_xbrl",
+     "message": "NKE reported 46,398,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2026 (2025-06-01..2026-05-31) (10-K filed 2026-07-15); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-06-01..2026-05-31), 10-K filed 2026-07-15",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/0000320187-26-000088-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "$46,309 million",
+     "status": "verified_xbrl",
+     "message": "NKE reported 46,309,000,000 USD for us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax FY2025 (2024-06-01..2025-05-31) (10-K filed 2026-07-15); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-06-01..2025-05-31), 10-K filed 2026-07-15",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/0000320187-26-000088-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "0.19%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 0.192187; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: pct_change(rev25, rev26); rev25 = 46,309,000,000, rev26 = 46,398,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(rev25, rev26)",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "$46,309 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2025 (2024-06-01..2025-05-31), 10-K filed 2026-07-15",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/0000320187-26-000088-index.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "$46,398 million",
+       "source": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, FY2026 (2025-06-01..2026-05-31), 10-K filed 2026-07-15",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/0000320187-26-000088-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "text": "-2%",
+     "status": "unverifiable",
+     "message": "The figure is not printed in the 10-K 320187:0000320187-26-000088 (item 7) at its precision.",
+     "source": null,
+     "url": null,
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 5,
+     "text": "$7,501 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320187:0000320187-26-000088 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-15, Item 8, table T26",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm",
+     "excerpt": "[Table T26] CONSOLIDATED BALANCE SHEETS | Inventories | 7,501 | 7,489",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 6,
+     "text": "$7,489 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320187:0000320187-26-000088 (item 8); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-15, Item 8, table T26",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm",
+     "excerpt": "[Table T26] CONSOLIDATED BALANCE SHEETS | Inventories | 7,501 | 7,489",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 7,
+     "text": "$12 million",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: 12,000,000; the figure agrees at its precision (within 500,000).",
+     "source": "calculated: inv26 - inv25; inv25 = 7,489,000,000, inv26 = 7,501,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "inv26 - inv25",
+     "inputs": [
+      {
+       "name": "inv25",
+       "text": "$7,489 million",
+       "source": "10-K filed 2026-07-15, Item 8, table T26",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm"
+      },
+      {
+       "name": "inv26",
+       "text": "$7,501 million",
+       "source": "10-K filed 2026-07-15, Item 8, table T26",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [
+    "'2%' is written into the answer as digits: make it a placeholder and declare it."
+   ],
+   "seconds": 42.5,
+   "usd": "0.005089850",
+   "tool_calls": 10,
+   "review": {
+    "note": "The -2% is right, and the verifier was wrong. Nike's 10-K prints it (table T9), but TieOut didn't read table cells written with a minus sign. These answers exposed the bug. It is fixed now, and the answer stays as it was recorded."
+   }
+  },
+  {
+   "id": "nke-converse",
+   "ticker": "NKE",
+   "company": "Nike",
+   "question": "¿Cuáles fueron los ingresos de Converse en el ejercicio fiscal 2026?",
+   "lang": "es",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Los ingresos de Converse en el ejercicio fiscal 2026 (terminado el 31 de mayo de 2026) fueron de "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " millones de dólares, frente a "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " millones en el ejercicio fiscal 2025, lo que representa una variación interanual de "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ". Cifras tomadas del Formulario 10-K de NIKE, Inc. para el ejercicio 2026."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "1.174 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320187:0000320187-26-000088 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-15, Item 7, table T9",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm",
+     "excerpt": "[Table T9] REVENUES | Converse | 1,174 | 1,692 | -31% | -32% | 2,082 | -19% | -18%",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "1.692 millones de dólares",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 320187:0000320187-26-000088 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-07-15, Item 7, table T9",
+     "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm",
+     "excerpt": "[Table T9] REVENUES | Converse | 1,174 | 1,692 | -31% | -32% | 2,082 | -19% | -18%",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "-30,6 %",
+     "status": "found_in_text",
+     "message": "Recomputed from the reported inputs: -30.614657; the figure agrees at its precision (within 0.05).",
+     "source": "calculated: pct_change(rev25, rev26); rev25 = 1,692,000,000, rev26 = 1,174,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "pct_change(rev25, rev26)",
+     "inputs": [
+      {
+       "name": "rev25",
+       "text": "1.692 millones de dólares",
+       "source": "10-K filed 2026-07-15, Item 7, table T9",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm"
+      },
+      {
+       "name": "rev26",
+       "text": "1.174 millones de dólares",
+       "source": "10-K filed 2026-07-15, Item 7, table T9",
+       "url": "https://www.sec.gov/Archives/edgar/data/320187/000032018726000088/nke-20260531.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [
+    "{f3} = 30.6%: unverifiable (calc_mismatch). Recomputed from the reported inputs: -30.614657; the figure reads 30.6 (within 0.05)."
+   ],
+   "seconds": 13.0,
+   "usd": "0.002077885",
+   "tool_calls": 3,
+   "review": {
+    "note": "The figures are right. The unit is written twice (\"millones de dólares millones de dólares\") because the model repeated it after the placeholder."
+   }
+  },
+  {
+   "id": "tsla-deliveries",
+   "ticker": "TSLA",
+   "company": "Tesla",
+   "question": "How many vehicles did Tesla deliver in 2025?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Tesla delivered approximately "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": " consumer vehicles in 2025, according to its 2025 Form 10-K (MD&A). The company also produced approximately "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " consumer vehicles that year."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "1.64 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1318605:0001628280-26-003952 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-01-29, Item 7",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm",
+     "excerpt": "In 2025, we produced approximately 1.66 million consumer vehicles and delivered approximately 1.64 million consumer vehicles. We are focused on profitable growth via a differentiated and efficiently managed product portfolio that leverages our existing factories and...",
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 2,
+     "text": "1.66 million",
+     "status": "found_in_text",
+     "message": "Printed in the 10-K 1318605:0001628280-26-003952 (item 7); no XBRL value was checked or found for it.",
+     "source": "10-K filed 2026-01-29, Item 7",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/tsla-20251231.htm",
+     "excerpt": "In 2025, we produced approximately 1.66 million consumer vehicles and delivered approximately 1.64 million consumer vehicles. We are focused on profitable growth via a differentiated and efficiently managed ...",
+     "expression": null,
+     "inputs": []
+    }
+   ],
+   "sent_back": [
+    "{f1} = 1.64 million vehicles: unverifiable (unparseable). cannot read 'vehicles' in '1.64 million vehicles' Hint: Pass the figure alone, as written: '$391.0 billion', '$391,035 million', '(1,234)', '12.5%', '$6.08 per share', '391.035 millones de dolares', '391,0 mil millones'.",
+    "{f2} = 1.66 million vehicles: unverifiable (unparseable). cannot read 'vehicles' in '1.66 million vehicles' Hint: Pass the figure alone, as written: '$391.0 billion', '$391,035 million', '(1,234)', '12.5%', '$6.08 per share', '391.035 millones de dolares', '391,0 mil millones'."
+   ],
+   "seconds": 22.1,
+   "usd": "0.001556260",
+   "tool_calls": 3,
+   "review": null
+  },
+  {
+   "id": "tsla-margin",
+   "ticker": "TSLA",
+   "company": "Tesla",
+   "question": "What was Tesla's total gross margin in 2025, and how did it change from 2024?",
+   "lang": "en",
+   "outcome": "answered",
+   "body": [
+    {
+     "text": "Tesla's total gross margin in 2025 was "
+    },
+    {
+     "figure": 1
+    },
+    {
+     "text": ", on gross profit of "
+    },
+    {
+     "figure": 2
+    },
+    {
+     "text": " and revenue of "
+    },
+    {
+     "figure": 3
+    },
+    {
+     "text": ". In 2024 it was "
+    },
+    {
+     "figure": 4
+    },
+    {
+     "text": ", on gross profit of "
+    },
+    {
+     "figure": 5
+    },
+    {
+     "text": " and revenue of "
+    },
+    {
+     "figure": 6
+    },
+    {
+     "text": ". Gross margin therefore rose by "
+    },
+    {
+     "figure": 7
+    },
+    {
+     "text": " percentage points year over year."
+    }
+   ],
+   "reason": null,
+   "figures": [
+    {
+     "n": 1,
+     "text": "18.03%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 18.026511; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: gp25 / rev25 * 100; gp25 = 17,094,000,000, rev25 = 94,827,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "gp25 / rev25 * 100",
+     "inputs": [
+      {
+       "name": "gp25",
+       "text": "$17,094 million",
+       "source": "us-gaap:GrossProfit, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      },
+      {
+       "name": "rev25",
+       "text": "$94,827 million",
+       "source": "us-gaap:Revenues, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "text": "$17,094 million",
+     "status": "verified_xbrl",
+     "message": "TSLA reported 17,094,000,000 USD for us-gaap:GrossProfit FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-01-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:GrossProfit, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 3,
+     "text": "$94,827 million",
+     "status": "verified_xbrl",
+     "message": "TSLA reported 94,827,000,000 USD for us-gaap:Revenues FY2025 (2025-01-01..2025-12-31) (10-K filed 2026-01-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 4,
+     "text": "17.86%",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 17.862627; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: gp24 / rev24 * 100; gp24 = 17,450,000,000, rev24 = 97,690,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "gp24 / rev24 * 100",
+     "inputs": [
+      {
+       "name": "gp24",
+       "text": "$17,450 million",
+       "source": "us-gaap:GrossProfit, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      },
+      {
+       "name": "rev24",
+       "text": "$97,690 million",
+       "source": "us-gaap:Revenues, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "text": "$17,450 million",
+     "status": "verified_xbrl",
+     "message": "TSLA reported 17,450,000,000 USD for us-gaap:GrossProfit FY2024 (2024-01-01..2024-12-31) (10-K filed 2026-01-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:GrossProfit, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 6,
+     "text": "$97,690 million",
+     "status": "verified_xbrl",
+     "message": "TSLA reported 97,690,000,000 USD for us-gaap:Revenues FY2024 (2024-01-01..2024-12-31) (10-K filed 2026-01-29); the figure agrees at its precision (within 500,000).",
+     "source": "us-gaap:Revenues, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+     "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm",
+     "excerpt": null,
+     "expression": null,
+     "inputs": []
+    },
+    {
+     "n": 7,
+     "text": "0.16 percentage points",
+     "status": "verified_xbrl",
+     "message": "Recomputed from the reported inputs: 0.163885; the figure agrees at its precision (within 0.005).",
+     "source": "calculated: (gp25 / rev25 - gp24 / rev24) * 100; gp25 = 17,094,000,000, rev25 = 94,827,000,000, gp24 = 17,450,000,000, rev24 = 97,690,000,000",
+     "url": null,
+     "excerpt": null,
+     "expression": "(gp25 / rev25 - gp24 / rev24) * 100",
+     "inputs": [
+      {
+       "name": "gp25",
+       "text": "$17,094 million",
+       "source": "us-gaap:GrossProfit, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      },
+      {
+       "name": "rev25",
+       "text": "$94,827 million",
+       "source": "us-gaap:Revenues, FY2025 (2025-01-01..2025-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      },
+      {
+       "name": "gp24",
+       "text": "$17,450 million",
+       "source": "us-gaap:GrossProfit, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      },
+      {
+       "name": "rev24",
+       "text": "$97,690 million",
+       "source": "us-gaap:Revenues, FY2024 (2024-01-01..2024-12-31), 10-K filed 2026-01-29",
+       "url": "https://www.sec.gov/Archives/edgar/data/1318605/000162828026003952/0001628280-26-003952-index.htm"
+      }
+     ]
+    }
+   ],
+   "sent_back": [],
+   "seconds": 10.9,
+   "usd": "0.001842510",
+   "tool_calls": 8,
+   "review": {
+    "note": "The figures are right. The unit is written twice (\"percentage points percentage points\") because the model repeated it after the placeholder."
+   }
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "anthropic:claude-haiku-5-5",
+  "questions": [
+    {"id": "aapl-growth", "ticker": "AAPL", "company": "Apple", "question": "How much did Apple's revenue grow in fiscal 2026, and what was its net margin?"},
+    {"id": "aapl-iphone", "ticker": "AAPL", "company": "Apple", "question": "¿Cuánto vendió Apple en iPhone y cuánto en servicios en el ejercicio fiscal 2026?"},
+    {"id": "msft-margin", "ticker": "MSFT", "company": "Microsoft", "question": "What was Microsoft's operating margin in fiscal 2026, and how does it compare with fiscal 2025?"},
+    {"id": "msft-cloud", "ticker": "MSFT", "company": "Microsoft", "question": "How much revenue did Microsoft Cloud generate in fiscal 2026?"},
+    {"id": "nvda-cagr", "ticker": "NVDA", "company": "NVIDIA", "question": "¿Cuál fue la tasa de crecimiento anual compuesta de los ingresos de NVIDIA entre los ejercicios fiscales 2023 y 2026?"},
+    {"id": "nvda-datacenter", "ticker": "NVDA", "company": "NVIDIA", "question": "What share of NVIDIA's fiscal 2026 revenue came from Data Center?"},
+    {"id": "googl-rd", "ticker": "GOOGL", "company": "Alphabet", "question": "How much did Alphabet spend on research and development in 2025, and what share of its revenue was that?"},
+    {"id": "googl-cloud", "ticker": "GOOGL", "company": "Alphabet", "question": "¿Cuántos ingresos generó Google Cloud en 2025 y cuánto crecieron frente a 2024?"},
+    {"id": "amzn-aws", "ticker": "AMZN", "company": "Amazon", "question": "What were the sales and the operating income of AWS in 2025?"},
+    {"id": "amzn-cash", "ticker": "AMZN", "company": "Amazon", "question": "¿Cuál fue el flujo de efectivo operativo de Amazon en 2025 y cuánto cambió frente a 2024?"},
+    {"id": "meta-q3", "ticker": "META", "company": "Meta", "question": "What was Meta's revenue in the third quarter of 2026, and how much did it grow from a year earlier?"},
+    {"id": "meta-2027", "ticker": "META", "company": "Meta", "question": "What was Meta's revenue in fiscal 2027?"},
+    {"id": "ko-income", "ticker": "KO", "company": "Coca-Cola", "question": "By how much did Coca-Cola's net income change from 2024 to 2025?"},
+    {"id": "ko-current", "ticker": "KO", "company": "Coca-Cola", "question": "¿Cuál era la razón corriente de Coca-Cola al cierre de 2025?"},
+    {"id": "wmt-amzn", "ticker": "WMT", "company": "Walmart", "question": "Which company had the higher revenue in its latest fiscal year, Walmart or Amazon, and by how much?"},
+    {"id": "wmt-stores", "ticker": "WMT", "company": "Walmart", "question": "¿Cuántas tiendas operaba Walmart en Estados Unidos al cierre del ejercicio fiscal 2026?"},
+    {"id": "jnj-pfe", "ticker": "JNJ", "company": "Johnson & Johnson", "question": "Who spent more on research and development in 2025, Johnson & Johnson or Pfizer?"},
+    {"id": "jnj-eps", "ticker": "JNJ", "company": "Johnson & Johnson", "question": "What was Johnson & Johnson's diluted earnings per share in 2025 and in 2024?"},
+    {"id": "jpm-gross", "ticker": "JPM", "company": "JPMorgan Chase", "question": "What was JPMorgan Chase's gross margin in 2025?"},
+    {"id": "jpm-roe", "ticker": "JPM", "company": "JPMorgan Chase", "question": "¿Cuál fue la utilidad neta de JPMorgan Chase en 2025 y qué porcentaje de su patrimonio al cierre del año representa?"},
+    {"id": "nke-inventory", "ticker": "NKE", "company": "Nike", "question": "How did Nike's revenue and inventories change in fiscal 2026?"},
+    {"id": "nke-converse", "ticker": "NKE", "company": "Nike", "question": "¿Cuáles fueron los ingresos de Converse en el ejercicio fiscal 2026?"},
+    {"id": "tsla-deliveries", "ticker": "TSLA", "company": "Tesla", "question": "How many vehicles did Tesla deliver in 2025?"},
+    {"id": "tsla-margin", "ticker": "TSLA", "company": "Tesla", "question": "What was Tesla's total gross margin in 2025, and how did it change from 2024?"}
+  ]
+}

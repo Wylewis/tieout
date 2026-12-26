@@ -794,3 +794,29 @@ new one against an old one.
 **Alternatives.** Put the date in the agent's tools too, to replay the state of that day (more
 code in the product for the sake of old runs); accept that the check fails as SEC data moves on
 (the set could no longer be verified by anyone).
+
+## 058. The demo is a static page of recorded answers (2026-12-25)
+
+**Decision.** The public demo is HTML, CSS and one script on Cloudflare Workers static assets, fed by
+`web/public/answers.json`. The answers are real runs of the agent (Haiku 5.5, verifier on), recorded
+once. Visitors who want their own question run TieOut on their machine with their own key.
+**Rules for the recording.** The 24 questions were written and committed before asking any
+(`web/questions.json`). Each was asked once. All of them are on the page, whatever came out, unedited.
+`web/review.json` adds a note where reading the answer against the filing found something wrong.
+**Why.** It costs nothing to host, holds no key, and can't be used to spend anyone's credits. A page
+that calls a model needs a Python backend (Cloudflare Containers, $5 a month) and has to take
+visitors' keys, which is a risk to them for little gain: the answers would look the same.
+**Why no framework.** The page shows one JSON file. It has no build step and no dependency to update.
+**Alternatives.** Live questions with the visitor's key (above); choosing the best answers (it would
+advertise something the agent doesn't do every time).
+
+## 059. Table cells written with a minus sign (2026-12-25)
+
+**The bug.** The reader of table numbers knew "(2)%" but not "-2%", so those cells were skipped. Nike
+prints decreases with a minus, and a correct "-2%" came back `unverifiable`. Found reading the
+recorded demo answers.
+**What was done.** Fixed in `filings/numbers.py`, with unit tests. The altered-figures report is
+unchanged: no altered figure comes back verified. The demo answer stays as recorded, with a note.
+**What it touches.** The bug fails on the safe side: it can call a right figure unbacked, never the
+reverse. In the logged final runs, no final figure written with a minus sign or in parentheses was
+refused as not printed. Drafts the verifier sent back were not searched.

@@ -1,24 +1,86 @@
 # TieOut
 
-An SEC filings analyst agent that ties out every number it states to its source.
+**An agent that answers questions about US-listed companies from their SEC filings, and checks
+every figure it states before showing it.** Each number is labeled *verified in XBRL*, *found in
+the filing text* or *unverifiable*, with a link to its source. If the figure that answers the
+question has no backing, it gives no answer.
 
-TieOut answers questions about US-listed companies from their 10-K, 10-Q and 8-K filings. Every
-figure in an answer is checked against SEC XBRL data or the exact filing text and labeled
-**verified in XBRL**, **found only in text** or **unverifiable**. When it can't back the figure
-that answers the question, it abstains instead of guessing.
+[![The demo: a question about NVIDIA is picked, the answer shows the source of each number, the same number appears in the SEC filing, and a question with no backing gets no answer](docs/img/demo.gif)](https://tieout.botifyservice.workers.dev)
 
-> **Status: Phase 5 of 6 done.** The SEC data layer, the exact calculator, the tie-out verifier,
-> the MCP server, retrieval, the agent, the evals and the ablations are done
-> ([results](#results)). The public demo is next. See [`docs/STATE.md`](docs/STATE.md) for what
-> is done and how it was checked.
+**[Try the demo](https://tieout.botifyservice.workers.dev)** ·
+[Write-up: ten failures and what they taught me](docs/writeup.md) ·
+[Resumen en español](README.es.md)
 
-## Ask a question
+## Results
+
+I built it to show that checking every figure lowers invented numbers and raises accuracy. I
+measured it, and it was half true:
+
+| 400 held-out questions, 25 companies | Accuracy (95% interval) | Answers with an untraced number | Cost per question |
+| --- | --- | ---: | ---: |
+| **Haiku 5.5, everything on** | **99.5%** [98.8, 100.0] | **0.0%** | **$0.0010** |
+| Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.0010 |
+| Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.0010 |
+| Sonnet 5.5, everything on | 100.0% [99.2, 100.0] | 0.0% | $0.0126 |
+| Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $0.0124 |
+| Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $0.0120 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/evidence/ablation-tieout-xbrl-pareto-dark.png">
+  <img alt="Accuracy against cost per question for the six configurations. Haiku 5.5 with verifier and calculator reaches 99.5% at $0.001; Sonnet 5.5 is between 99.8% and 100% at about $0.012." src="docs/evidence/ablation-tieout-xbrl-pareto-light.png" width="720">
+</picture>
+
+- **There were no invented figures to lower.** With these tools neither Claude model made one up,
+  with or without the verifier.
+- **Figures became traceable.** On FinanceBench, answers showing at least one number without a
+  traced source went from 37.6% to 2.4% with Haiku. I chose this measure after seeing the runs, and
+  untraced does not mean false.
+- **Accuracy moved little:** +0.5 points [0.0, 1.2] for Haiku from first draft to final answer, and
+  nothing for Sonnet.
+- **A weak model got worse.** qwen3.5:9b, running on a laptop, lost 7.5 points [1.2, 15.4] on 80
+  questions: told to fix a figure, it broke right answers more often than it repaired wrong ones.
+- **The cheap model is enough here:** half a point below Sonnet at a twelfth of the cost.
+
+Every wrong answer was read one by one: [review](docs/evidence/ablation-review.md). Tables:
+[TieOut-XBRL](docs/evidence/ablation-tieout-xbrl.md),
+[qwen](docs/evidence/ablation-qwen-sample.md),
+[FinanceBench](docs/evidence/ablation-financebench.md).
+
+## How it works
+
+```mermaid
+flowchart TD
+    Q([Question, in English or Spanish]) --> M[Model]
+    M <-->|asks for data| T["Tools, also served over MCP<br/>filings, sections, search, XBRL facts, calculator"]
+    T <--> S["SEC client<br/>8 requests per second, disk cache"]
+    S <--> E[(SEC EDGAR)]
+    M -->|"draft: placeholders, and each figure<br/>declared with its source"| V{"Tie-out<br/>code only, no model"}
+    V <-->|reported values| S
+    V -->|"what failed, once"| M
+    V -->|every key figure backed| A([Answer, each figure with its status and link])
+    V -->|key figure still not backed| N([No answer, and why])
+```
+
+- **The model never writes a number into its answer.** It leaves a placeholder and declares the
+  figure apart. Digits typed into the text are flagged.
+- **A figure agrees within half a unit of its last digit, never within a percentage.** "$391.0
+  billion" may be off by $50 million. Of 3,409 figures altered on purpose, none comes back verified
+  ([report](docs/evidence/tieout-adversarial.md)).
+- **XBRL has the last word.** If the reported value disagrees, finding the number elsewhere in the
+  filing doesn't rescue it.
+- **Growth rates, margins and ratios are recomputed** from inputs that must check out themselves, in
+  exact decimal arithmetic.
+
+The reasons behind each choice, wrong turns included, are in [DECISIONS.md](docs/DECISIONS.md).
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) and either an Anthropic API key or a local model in
+[Ollama](https://ollama.com).
 
 ```bash
-uv sync --extra agent  # + --extra retrieval: reranked search (torch, two 0.6B models)
-cp .env.example .env   # then put your name and email in SEC_USER_AGENT (SEC requires it)
-ant auth login         # or set ANTHROPIC_API_KEY
-
+git clone https://github.com/Wylewis/tieout && cd tieout
+uv sync --extra agent && cp .env.example .env   # add your name, email (the SEC asks for them) and key
 uv run tieout ask "What was Apple's revenue growth in fiscal 2025?"
 ```
 
@@ -32,190 +94,72 @@ Sources:
 [2] $391,035 million: verified in XBRL. us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax,
     FY2024 (2023-10-01..2024-09-28), 10-K filed 2026-11-03 https://www.sec.gov/Archives/...
 [3] $416,161 million: verified in XBRL. ...
-
-anthropic:claude-haiku-5-5: 3 requests, 3 tool calls, 17,680 input tokens (11,177 cached),
-914 output, $0.0014, 24.1 s
 ```
 
-The model works with the tools below and submits its answer with every figure as a placeholder
-declared apart, with its source. TieOut then ties out each figure (no model involved), sends
-the problems back once, and abstains if a figure that answers the question is still not
-backed. Questions in Spanish get answers in Spanish, with figures written in Spanish format by
-code. `--model ollama:qwen3.5:9b` runs a local model through the same loop, far less reliably
-([results](#results)): tie-out checks figures, not whether they answer the question.
-`--no-verify` and
-`--no-calc` are the ablations; every run leaves a JSONL trace with tokens, cost and latency.
+`--model ollama:qwen3.5:9b` uses the local model. `--extra retrieval` adds embeddings and a reranker
+to the search. The tools also work [from the terminal and from any MCP client](docs/tools.md);
+Claude Code picks them up from [`.mcp.json`](.mcp.json).
 
-## The tools on their own
+## Reproduce the evals
+
+The first row of the table, in one command (about $0.41 with Haiku; it stops at $1):
 
 ```bash
-uv sync
-cp .env.example .env   # then put your name and email in SEC_USER_AGENT (SEC requires it)
-
-uv run tieout filings AAPL --form 10-K --limit 3
-uv run tieout fact AAPL revenue FY2024
-uv run tieout frame revenue CY2024 -t AAPL -t MSFT -t GOOGL
-uv run tieout section <filing_id from the first command> "MD&A"
-uv run tieout search <filing_id> "revenue by reportable segment"
+uv run tieout eval run --split test --final
 ```
 
-Companies are named by ticker or by CIK; a CIK also reaches registrants without a ticker,
-such as Exxon Mobil Corp (`34088`), whose history stayed there when the XOM ticker moved to a
-new holding company in 2026.
-
-- `filings`: a company's 10-K / 10-Q / 8-K filings, with ids the other commands accept.
-- `fact`: one XBRL value for a fiscal period, with its exact dates, filing, accession number
-  and source URL. Fiscal periods are resolved from the filings' own dates, not from SEC's
-  `fy` field (which describes the filing, not the period).
-- `frame`: one concept across companies for a calendar period.
-- `section`: one Item of a filing (or an exhibit such as `EX-99.1`) as text, with tables as
-  Markdown.
-- `search`: the passages and tables of one filing that best match a query. With
-  `uv sync --extra retrieval`, dense embeddings fused with BM25 and re-scored by a local
-  cross-encoder; without it, BM25.
-
-All requests respect SEC's fair-access policy (declared User-Agent, at most 8 requests per
-second) and are cached on disk; `--offline` uses the cache only.
-
-## Tie-out
-
-`tie_out` checks a figure as written against what the company reported, with no language model
-in the loop:
-
-| Claim | Verdict |
-| --- | --- |
-| "$391.0 billion", Apple revenue FY2024 | `verified_xbrl`: XBRL says 391,035,000,000, which agrees within $50 million (half a unit of the last digit shown) |
-| "$394.9 billion", same | `unverifiable`, `contradicted` |
-| "$391.0 billion", Apple revenue FY2023 | `unverifiable`, `period_mismatch`: that is FY2024's value |
-| "$391,035", same as the first | `unverifiable`, `scale_mismatch` |
-| "2.0%", Apple revenue growth FY2024, derived from the two years' revenue | `verified_xbrl`: recomputed from the reported values with `calculate` |
-| "$391,035 million", citing only the 10-K | `found_in_text`: printed in the filing, no XBRL value to compare |
-
-Figures may be written in English or Spanish ("391.035 millones de dólares", "391,0 mil
-millones"). An XBRL disagreement is final: the filing text never turns a wrong-year figure into
-`found_in_text`.
-
-## MCP server
-
-`tieout-mcp` exposes seven tools to any MCP client: `search_filings`, `get_section`,
-`search_filing`, `get_xbrl_fact`, `get_frame`, `calculate` and `tie_out`. Claude Code picks it
-up from the committed [`.mcp.json`](.mcp.json) when the project is opened (it asks once to
-approve it); elsewhere:
+Without a key, ten recorded answers replayed and graded offline, as CI does on every pull request:
 
 ```bash
-claude mcp add --transport stdio tieout -- uv run tieout-mcp
+uv run pytest tests/integration/test_eval_smoke.py
 ```
 
-## Evals
+- **[TieOut-XBRL](evals/data/tieout_xbrl)** is mine: 320 questions about 40 companies, each in
+  English and Spanish, with exact answers computed by rules separate from the agent's tools. One in
+  eight has no answer. The 25 test companies are locked by hash and used only in
+  [logged runs](evals/final-runs.jsonl).
+- **FinanceBench:** 125 of its 150 questions, downloaded when needed and not included here
+  (CC BY-NC).
+- Invented figures are counted by a check that doesn't use the verifier. Intervals resample
+  companies, not questions.
 
-Two datasets, graded by code where an answer is a number:
+A new run reads today's SEC data, so expect small differences from the table.
 
-- **TieOut-XBRL** (ours, in [`evals/data/tieout_xbrl`](evals/data/tieout_xbrl)): 320
-  questions about 40 companies, each in English and Spanish: reported values, growth,
-  margins, ratios, CAGR, changes, cross-company ratios, and one question per company to decline.
-  Exact answers are computed from SEC companyfacts by rules independent of TieOut's own XBRL
-  tool. Split by company into dev (15) and test (25); the test file is locked by hash and runs
-  only as a logged final run.
-- **FinanceBench** (125 of its 150 questions: those about a 10-K or 10-Q found on EDGAR, less
-  two known errata), downloaded at run time and never committed (CC BY-NC).
+## Limitations
 
-```bash
-uv run tieout eval run --split dev --limit 10 --no-verify   # capped: $1 a run, $0.10 a question
-uv run tieout eval report <run_id> --against <other run_id> # paired differences
-```
+- **Verified is not the same as right.** Tie-out checks that a figure is true, not that it answers
+  the question. 26 of qwen's 29 wrong answers show a true figure in the wrong place, such as net
+  income where the margin was asked.
+- **The questions are easy for strong models.** Both Claude models are near the ceiling, so this set
+  can't separate them.
+- **Most of FinanceBench has no accuracy here.** 75 of its 125 questions need a model as judge, and no
+  person has checked that judge yet. The 50 graded by code give 88% [77.3, 96.4].
+- **qwen ran on 80 questions,** enough only for large effects.
+- **10-K, 10-Q and 8-K only.** Figures in images, presentations or calls are out of reach.
+- **The demo shows recorded answers.** It calls no model.
 
-Metrics: accuracy, abstention (right and false), fabricated figures (an oracle independent of
-the verifier), citation precision, errors, cost and latency, by language and question kind, with
-95% intervals from a bootstrap over companies. A ten-question smoke run on Claude Haiku 5.5
-costs about $0.0009 a question ([report](docs/evidence/eval-smoke.md)); it found and fixed a
-bug in the set's gold rules before any test run.
+## What I'd change
 
-### Results
+- **Check the sentence too.** In 20 of qwen's 29 wrong answers, the figure it had marked as *the
+  answer* never appeared in the text. None of its right answers has that problem. I found the rule on
+  held-out data, so it has to prove itself on other questions first.
+- **Build a harder test before the ablations,** so the budget goes to questions that can fail.
+- **Pick every measure before the runs.** The strongest number here was chosen afterwards.
 
-TieOut-XBRL test, 400 questions about 25 companies, each configuration run once
-([full table](docs/evidence/ablation-tieout-xbrl.md)):
-
-| Configuration | Accuracy | Answers with an untraced number | Cost / question |
-| --- | --- | --- | --- |
-| Haiku 5.5, full | 99.5% [98.8, 100.0] | 0.0% | $0.0010 |
-| Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.0010 |
-| Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.0010 |
-| Sonnet 5.5, full | 100.0% [99.2, 100.0] | 0.0% | $0.0126 |
-| Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $0.0124 |
-| Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $0.0120 |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/evidence/ablation-tieout-xbrl-pareto-dark.png">
-  <img alt="Accuracy against cost per question for the six configurations. Haiku 5.5 with verifier and calculator reaches 99.5% at $0.001; Sonnet 5.5 is between 99.8% and 100% at about $0.012." src="docs/evidence/ablation-tieout-xbrl-pareto-light.png" width="720">
-</picture>
-
-What they say, after reading every failure ([review](docs/evidence/ablation-review.md)):
-
-- **The verifier did not lower invented figures, because neither Claude model invented any.**
-  The project set out to show that it would; on these questions it cannot be shown.
-- **It makes figures traceable.** On FinanceBench, answers with at least one number that has no
-  traced source go from 37.6% to 2.4% with Haiku ([table](docs/evidence/ablation-financebench.md)).
-  This measure was chosen after seeing the runs, and untraced does not mean false.
-- **Its effect on accuracy is small:** +1.2 points [0.0, 2.5] for Haiku between two separate
-  runs, and +0.5 [0.0, 1.2] between the first drafts and the final answers of the same run. It
-  comes from fixing answers submitted in a broken format. For Sonnet it is zero.
-- **The cheap model is enough here:** Haiku with both parts is half a point below Sonnet at a
-  twelfth of the cost.
-
-A small local model, qwen3.5:9b, ran on a seeded sample of 80 of those questions
-([table](docs/evidence/ablation-qwen-sample.md), next to the Claude runs on the same 80):
-
-| Configuration | Accuracy | Declined an answerable question | Answers with an untraced number |
-| --- | --- | --- | --- |
-| qwen3.5:9b, full | 47.5% [35.4, 59.0] | 11.0% | 1 of 80 |
-| qwen3.5:9b, no verifier | 58.8% [47.5, 69.7] | 0.0% | 20.0% |
-
-- **With a weak model the verifier costs accuracy.** Comparing the first drafts of the full run
-  with its final answers, which leaves out the luck of two separate runs, it takes 7.5 points
-  [1.2, 15.4]: asked to repair a figure, qwen more often lost a right answer (8) than fixed a bad
-  one (2).
-- **Verified is not the same as right.** 26 of qwen's 29 wrong answers with the verifier on give
-  a true, verified amount in the place of the result: the net income where the margin was asked.
-  In 24 of them the right result had been computed and declared, and was left out of the
-  sentence.
-
-On FinanceBench only the 50 questions graded by code have an accuracy: 88% [77.3, 96.4] for
-Haiku with everything on. The rest wait for a person to validate the model judge. The first
-baseline, on an earlier version of the set, is in its [own report](docs/evidence/eval-baseline.md).
-
-## How it is checked
-
-- **Unit tests** on fakes and synthetic filings that reproduce each known quirk.
-- **Integration tests** on real SEC responses for ten companies, recorded once and replayed
-  offline: reported figures, restatements and stock splits, sections of real 10-K / 10-Q /
-  8-K filings.
-- **Parser against SEC:** 646 inline XBRL values read from five real filings agree with SEC's
-  own extraction of the same facts, at the precision each filing declares.
-- **Item boundaries against edgartools:** 95.3% of 322 Items across 20 filings overlap at least
-  90% ([report](docs/evidence/section-crosscheck.md)).
-- **Adversarial tie-out set:** figures built from values ten companies reported, then altered
-  (+/-1%, one tick, x1,000, sign, wrong year, another company). All 360 true figures verify and
-  none of 3,409 altered ones do ([report](docs/evidence/tieout-adversarial.md)).
-- **Agent with a scripted model:** the whole loop on recorded SEC data, with the model's turns
-  written in the test: a wrong figure caught and repaired, undeclared digits flagged, Spanish
-  answers, the ablations, budget limits, replay. No test calls a model.
-- **Evidence recall** on FinanceBench's 10-K and 10-Q questions: searching the right filing
-  with the question, the evidence passage is in the top 10 for 75% of 164 passages with the
-  reranker, 65% with embeddings alone and 27% with BM25
-  ([report](docs/evidence/retrieval-recall.md)).
+More in the [write-up](docs/writeup.md).
 
 ## Development
 
 ```bash
-uv run pytest            # offline: unit tests and recorded SEC responses, no network
-uv run pytest -m live    # a few checks against the real SEC API (needs .env)
-uv run ruff check && uv run mypy
-uv run python scripts/build_fixtures.py   # re-record tests/fixtures/sec (needs .env)
-uv run python scripts/adversarial_report.py   # rewrite docs/evidence/tieout-adversarial.md
+uv run pytest                      # offline, no key, no network
+uv run ruff check && uv run mypy   # mypy --strict
 ```
 
-Design decisions and their reasons are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Tests use real SEC responses, recorded once. The parser agrees with the SEC's own extraction on 646
+values from five filings, and its section limits with edgartools on 95.3% of 322 sections
+([report](docs/evidence/section-crosscheck.md)). [STATE.md](docs/STATE.md) lists what is done and how
+each part was checked.
 
 ## License
 
-MIT. SEC EDGAR data is public domain.
+MIT. SEC EDGAR data is in the public domain. Not affiliated with the SEC, and not investment advice.

@@ -29,3 +29,7 @@ data/raw/
 .DS_Store
 .idea/
 .vscode/
+
+# Cloudflare local state
+.wrangler/
+node_modules/

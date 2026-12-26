@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TieOut: every figure tied to its SEC source</title>
+<meta name="description" content="An agent that answers questions about US-listed companies from their SEC filings and checks every number against XBRL data or the filing text.">
+<meta property="og:title" content="TieOut">
+<meta property="og:description" content="Answers from SEC filings with every figure tied to its source, or no answer.">
+<link rel="icon" href="tick.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#paper">Skip to the answer</a>
+
+<header class="band top">
+  <p class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 9.5 19 20.5 5"/></svg>TieOut</p>
+  <nav aria-label="Sections">
+    <a href="#how">How it checks</a>
+    <a href="#results">Results</a>
+    <a href="#run">Run it</a>
+    <a href="https://github.com/Wylewis/tieout">GitHub</a>
+  </nav>
+  <h1>Answers from SEC filings, with every figure tied to its source.</h1>
+  <p class="lead">An auditor ties out a number by finding where it comes from. This agent does it to its own answers, and says so when it can't.</p>
+</header>
+
+<main>
+<section class="band desk" aria-label="Recorded answers">
+  <div class="picker">
+    <h2 id="pick">Pick a question</h2>
+    <p class="note" id="count"></p>
+    <div id="questions" role="group" aria-labelledby="pick"></div>
+  </div>
+
+  <article id="paper" class="paper" tabindex="-1" aria-live="polite">
+    <p class="loading">Loading the recorded answers…</p>
+  </article>
+</section>
+
+<section class="band how" id="how">
+  <h2>Three marks, and one refusal</h2>
+  <p class="intro">The model never writes a number into its answer. It leaves a placeholder and declares the figure apart, with its source. Code, not a model, then checks each one.</p>
+  <ul class="marks">
+    <li><span class="fig verified_xbrl">$416,161 million</span><strong>Verified in XBRL</strong><p>Agrees with the value the company reported to the SEC as data, within half a unit of the last digit shown. Growth rates and margins are recomputed from their inputs.</p></li>
+    <li><span class="fig found_in_text">$54.5 billion</span><strong>Found in the filing text</strong><p>Printed in the document cited, with no XBRL value to compare it with.</p></li>
+    <li><span class="fig unverifiable">$394.9 billion</span><strong>Unverifiable</strong><p>Contradicted, from another year, or not found. The model gets one chance to fix it.</p></li>
+    <li><span class="declined-mark">No answer</span><strong>Declined</strong><p>If the figure that answers the question still has no backing, the agent gives none.</p></li>
+  </ul>
+</section>
+
+<section class="band results" id="results">
+  <h2>What the verifier changed, measured</h2>
+  <p class="intro">I expected it to lower invented figures. It could not: in 2,400 test answers neither Claude model invented one. This is what it did instead.</p>
+
+  <div class="findings">
+    <figure>
+      <figcaption><strong>Far fewer numbers without a source</strong> Share of answers showing at least one number with no traced source. Claude Haiku 5.5, 125 FinanceBench questions.</figcaption>
+      <div class="bar"><span>Without it</span><i class="off"></i><b>37.6%</b></div>
+      <div class="bar on"><span>With it</span><i class="with"></i><b>2.4%</b></div>
+      <p class="note">Measure chosen after seeing the runs. Without a traced source does not mean false.</p>
+    </figure>
+    <figure>
+      <figcaption><strong>Accuracy depends on who does the fixing</strong> Points of accuracy from first draft to final answer, on this project's own test questions.</figcaption>
+      <div class="bar signed"><span>Haiku 5.5</span><i class="up haiku"></i><b>+0.5</b></div>
+      <div class="bar signed"><span>Sonnet 5.5</span><i></i><b>0.0</b></div>
+      <div class="bar signed"><span>qwen3.5:9b</span><i class="down qwen"></i><b>−7.5</b></div>
+      <p class="note">95% intervals: Haiku 0.0 to 1.2, qwen −15.4 to −1.2. 400 questions for the Claude models, 80 for qwen.</p>
+    </figure>
+  </div>
+
+  <div class="caution">
+    <h3>Verified is not the same as right</h3>
+    <blockquote lang="es"><p>¿Cuál fue el margen neto de Apple (la utilidad neta como porcentaje de los ingresos) en el ejercicio fiscal 2026 (terminado el 26 de septiembre de 2026)? Responde en porcentaje, con un decimal.</p><p>El margen neto de Apple en el ejercicio fiscal 2026 fue de <span class="fig verified_xbrl">132.175 millones de dólares</span>%.</p></blockquote>
+    <p>A real answer from qwen3.5:9b. The figure is true and its source is right: it is Apple's net income. The question asked for the margin, 27.6%. Tie-out checks that a number is true, not that it answers the question, and 26 of that model's 29 wrong answers are of this kind.</p>
+  </div>
+  <p><a href="https://github.com/Wylewis/tieout/blob/main/docs/evidence/ablation-review.md">Read the review of every failure</a></p>
+</section>
+
+<section class="band run" id="run">
+  <h2>Ask your own question</h2>
+  <p class="intro">This page only shows recorded answers, so it holds no key and calls no model. With your own Anthropic key, or a local model in Ollama, it runs on your machine:</p>
+  <pre tabindex="0"><code>git clone https://github.com/Wylewis/tieout &amp;&amp; cd tieout
+uv sync --extra agent &amp;&amp; cp .env.example .env   # add your name, email and key
+uv run tieout ask "What was Apple's revenue growth in fiscal 2025?"</code></pre>
+</section>
+</main>
+
+<footer class="band">
+  <p>Data from SEC EDGAR, in the public domain. Not affiliated with the SEC, and not investment advice.</p>
+  <p>Made by Diego Lewensztain. <a href="https://github.com/Wylewis/tieout">Code, evals and write-up on GitHub</a></p>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>

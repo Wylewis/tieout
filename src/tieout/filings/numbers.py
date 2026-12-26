@@ -1,6 +1,7 @@
 """Parse numbers the way financial statements print them.
 
-Handles "$1,234", "(1,234)" (negative), "12.5%" and a lone dash (nil, read as zero).
+Handles "$1,234", "(1,234)" and "-2%" (both negative), "12.5%" and a lone dash (nil, read as
+zero).
 Returns Decimal, never float.
 """
 
@@ -11,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 
 DASHES = frozenset({"-", "\N{EN DASH}", "\N{EM DASH}", "\N{FIGURE DASH}", "\N{HORIZONTAL BAR}"})
 _NUMBER_RE = re.compile(
-    r"^\(?\s*[$\N{EURO SIGN}\N{POUND SIGN}]?\s*\(?\s*"
+    r"^(?P<minus>[-\N{MINUS SIGN}\N{EN DASH}])?\(?\s*[$\N{EURO SIGN}\N{POUND SIGN}]?\s*\(?\s*"
     r"(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)"
     r"\s*\)?\s*(?P<pct>%)?\s*\)?$"
 )
@@ -31,7 +32,7 @@ def parse_number(text: str) -> Decimal | None:
         value = Decimal(m.group("num").replace(",", ""))
     except InvalidOperation:  # pragma: no cover - the regex only admits valid literals
         return None
-    negative = "(" in t and ")" in t
+    negative = m.group("minus") is not None or ("(" in t and ")" in t)
     return -value if negative else value
 
 
