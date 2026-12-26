@@ -24,6 +24,9 @@ from tieout.filings.numbers import declared_scale, detect_scale, parse_number
         ("\N{EURO SIGN}7", Decimal(7)),
         ("\N{EM DASH}", Decimal(0)),
         ("-", Decimal(0)),
+        ("-2%", Decimal(-2)),  # Nike prints its decreases this way
+        ("\N{MINUS SIGN}1,234", Decimal(-1234)),
+        ("-$45.5", Decimal("-45.5")),
         ("1\N{NO-BREAK SPACE}%", Decimal(1)),
     ],
 )
@@ -31,7 +34,9 @@ def test_parse_number(text: str, expected: Decimal) -> None:
     assert parse_number(text) == expected
 
 
-@pytest.mark.parametrize("text", ["", "   ", "abc", "1,23", "12a", "2024-09-28", "1.2.3", "$"])
+@pytest.mark.parametrize(
+    "text", ["", "   ", "abc", "1,23", "12a", "2024-09-28", "1.2.3", "$", "5-7", "-x"]
+)
 def test_parse_number_rejects(text: str) -> None:
     assert parse_number(text) is None
 
