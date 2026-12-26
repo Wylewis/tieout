@@ -37,6 +37,8 @@ uv run python scripts/adversarial_report.py  # rewrite docs/evidence/tieout-adve
 uv run --with edgartools==6.5.0 python scripts/crosscheck_sections.py  # Item boundary report
 uv run python scripts/build_financebench_map.py  # rewrite evals/data/financebench_filings.csv
 uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/retrieval-recall.md
+uv run python scripts/build_demo.py build  # web/public/answers.json from the recorded answers
+npx wrangler dev --cwd web               # the demo page on localhost
 ```
 
 ## Layout
@@ -75,6 +77,9 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - `scripts/`: dev-time tools (fixture builder, edgartools cross-check, adversarial report).
 - `.mcp.json`: registers `tieout-mcp` for Claude Code in this project.
 - `docs/evidence/`: generated reports that back claims in `docs/STATE.md`.
+- `docs/writeup.md`: the article; `docs/tools.md`: the CLI tools, `tie_out` and the MCP server.
+- `web/`: the demo. `questions.json` was fixed before asking; `public/` is what gets deployed;
+  `public/answers.json` is generated, never edited; `review.json` holds the notes on the answers.
 
 ## Rules
 
@@ -110,6 +115,8 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
   Diego approved, once per configuration; never tune anything on them. Never edit
   `evals/data/tieout_xbrl/test.*` by hand: rebuild with the script, and record a rebuild that
   changes the test file in `docs/STATE.md`.
+- **Demo answers are shown as recorded.** Never re-ask a question to get a better answer, and never
+  drop one: what is wrong goes in `web/review.json` (decision 058).
 - **Fixtures are recorded, never hand-edited.** Change `scripts/build_fixtures.py` and rebuild.
 - **Tie-out rules are fixed.** A figure agrees within half a unit of its last digit shown,
   never a percentage tolerance; an XBRL disagreement is final (DECISIONS 020-021). Every change

@@ -2,9 +2,29 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 5: ablations, Pareto frontier, eval smoke in CI (done)
+## Phase 6: demo, README, write-up (done, except publishing the demo)
 
 Last updated: 2026-12-25.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| Recorded answers | 24 questions about 12 companies, fixed before asking and asked once each: 22 answered, 2 declined, $0.042 in total (decision 058) | `web/questions.json`, `web/public/answers.json`; `scripts/build_demo.py` |
+| Review of those answers | Each read against the figures, periods and filing text it cites. 5 carry a note: one sentence with a figure in the wrong place, one right figure the verifier refused, three with the unit written twice | `web/review.json` |
+| Demo page | Every figure with its status and a link to its source; the results; how to run it | `web/public`; checked in a browser at 1280, 1100, 760 and 375 px, light and dark: no console errors, no answer wider than the screen, and the 27 SEC links open |
+| Minus signs in tables | Cells such as "-2%" are read (decision 059) | `tests/unit/test_numbers.py`; [adversarial set](evidence/tieout-adversarial.md) unchanged |
+| README, Spanish summary, tool reference | What it does, results, how to run it, limitations | The three commands run on a clean clone on 2026-12-25, against the real SEC and Haiku; the offline eval command too |
+| Write-up | Ten failures and why they happened | [writeup.md](writeup.md); counts and quotes checked against the saved runs |
+
+### Pending
+
+- **Publish the demo:** `npx wrangler deploy --cwd web`, once Diego picks the Cloudflare account; then
+  link it from the README.
+- **Judge validation** and **the unused key figure**, as listed under Phase 5.
+- **Not started, optional in the plan:** a `forecast` tool, and the Contador project as an MCP tool.
+
+## Phase 5: ablations, Pareto frontier, eval smoke in CI (done, merged)
 
 ### Done
 
