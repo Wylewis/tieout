@@ -26,6 +26,8 @@ uv run tieout eval run --split dev --limit 10 --no-verify  # graded eval run; ca
 uv run tieout eval report <run_id> [--against <run_id>]    # metrics, 95% intervals, paired deltas
 uv run tieout eval matrix <run_id>... --out <file> --plot <stem>  # ablation table, Pareto plot
                                          # --kind, --exclude, --shared, --judge-validated
+uv run tieout eval run --split <split> --no-verify --model replay:<cache>/evals/runs/<run_id>/traces
+                                         # grade a full run's first drafts; calls no model (056)
 uv run python scripts/judge_labels.py sheet <run_id>...  # 40 judged answers to label by hand
 uv run python scripts/judge_labels.py agreement <run_id>...  # the judge against the labels
 uv run python scripts/build_xbrl_set.py --check  # rebuild TieOut-XBRL in memory, compare (needs .env)

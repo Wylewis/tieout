@@ -2,9 +2,9 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 5: ablations, Pareto frontier, eval smoke in CI (in progress)
+## Phase 5: ablations, Pareto frontier, eval smoke in CI (done)
 
-Last updated: 2026-12-24.
+Last updated: 2026-12-25.
 
 ### Done
 
@@ -16,6 +16,9 @@ Last updated: 2026-12-24.
 | Eval smoke in CI | Ten recorded dev answers replayed through the CLI on every PR with SEC offline; any changed grade fails the build (decision 048) | `.github/workflows/ci.yml`, `tests/integration/test_eval_smoke.py` |
 | `tieout eval matrix` | Configurations side by side with 95% intervals, paired effect of the verifier and of the calculator per model, Pareto frontier and its plot; `--exclude` a company, `--kind` of question (decision 049) | `tests/unit/test_matrix.py` |
 | Pinned SEC data | Runs days apart read the same responses as each other and as the gold (decision 051) | `tests/unit/test_client.py` |
+| Runs over the same items | `eval matrix` refuses runs that planned different items unless `--shared` keeps the ones they have in common (decision 055) | `tests/unit/test_matrix.py` |
+| Untraced answers | Share of answers showing a number tie-out does not trace, in every report; defined after the first runs (decision 054) | `tests/unit/test_matrix.py` |
+| Minus signs | A number typed into the prose after a hyphen is now caught; found on test, fixed after the last run (decision 056) | `tests/unit/test_agent_parts.py` |
 | Judge validation tool | A sheet of 40 judged FinanceBench answers to label by hand, and the judge's agreement with the labels | `tests/unit/test_labels.py` |
 
 **Section cross-check.** Agreement with edgartools (word overlap of 0.9 or more) went from 307
@@ -24,7 +27,7 @@ under Item 15 and they now join Item 8, where edgartools leaves them in Item 15.
 Johnson & Johnson's Item 2, just under 0.9: its two tables of square feet now say "(in
 thousands)", which their header cell states.
 
-### Results (2026-12-24)
+### Results (2026-12-24 and 2026-12-25)
 
 All runs read the SEC responses cached on 2026-12-06 and 2026-12-07, with reranked retrieval.
 Every held-out run is in `evals/final-runs.jsonl`; the reading of each failure is in the
@@ -57,9 +60,34 @@ Every held-out run is in `evals/final-runs.jsonl`; the reading of each failure i
   [tables](evidence/ablation-financebench.md)): on the 50 graded by code, 88% [77.3, 96.4] full,
   82% [70.6, 92.7] without the verifier, 92% [81.6, 100.0] without the calculator. On all 125,
   answers with an untraced number: 2.4%, 37.6% and 4.0%. $0.3005, $0.2477 and $0.2860.
+- **qwen3.5:9b, a sample of 80 questions** (local, $0; 2026-12-25, commit `772e471`;
+  [table](evidence/ablation-qwen-sample.md), decision 055): 47.5% [35.4, 59.0] full and 58.8%
+  [47.5, 69.7] without the verifier; 5 and 2 errors; mean 76.9 s and 67.6 s a question.
+  - Verifier, accuracy: -11.2 points [-21.2, -1.4] between the two runs, -7.5 [-15.4, -1.2]
+    between the full run's first drafts and its final answers (decision 056, exploratory).
+  - 26 of the 29 wrong answers of the full run show a verified input in the place of the result.
+- **First drafts against final answers of the same run** (replayed, no model called; decision
+  056, exploratory): Haiku 99.0% to 99.5%, +0.5 points [0.0, 1.2], 30 drafts sent back; Sonnet
+  100.0% in both, 7 sent back. Part of the +1.2 between Haiku's two runs is therefore luck.
 - **The thesis.** The verifier does not lower invented figures here, because neither Claude
-  model invents them. It does make figures traceable, by a measure defined after the runs
-  (decision 054).
+  model invents them, and qwen shows two false numbers in 160 answers. It makes figures
+  traceable, by a measure defined after the runs (decision 054). What it does to accuracy depends
+  on the model: a little better for Haiku, nothing for Sonnet, worse for qwen, which cannot
+  repair what it is told is wrong.
+
+Test run on 2026-12-25: 651 passed, 4 live tests deselected.
+
+### Pending (carried to Phase 6)
+
+- **Judge validation:** 40 FinanceBench answers labeled by Diego
+  (`scripts/judge_labels.py sheet` wrote them to the cache), to report the judge's agreement.
+  Until then the 75 FinanceBench questions a model grades have no accuracy.
+- **An unused key figure:** send the draft back when the figure marked as the answer is not in the
+  sentence. With the verifier on it would have flagged 20 of qwen's 29 wrong answers and none of
+  its 33 right ones, but it was found on test: measure it on dev first
+  ([review](evidence/ablation-review.md)).
+- **Not run:** Opus 5.5, for cost (decision 050), and qwen without the calculator, for time
+  (decision 055).
 
 ## Phase 4: datasets, eval harness, baseline (done, merged)
 

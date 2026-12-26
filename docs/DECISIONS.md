@@ -751,3 +751,26 @@ restricts them to the common ones. The hash in a run's config covers the whole s
 catch it.
 **Alternatives.** All 400 questions (days of laptop); dev only (no held-out number); a smaller
 or hosted model (another model, or another bill).
+
+## 056. First drafts graded by replay, and a hole in the undeclared-number check (2026-12-25)
+
+**First drafts.** The verifier acts after the first draft, so two separate runs differ by its
+effect and by the luck of two sets of drafts. In the qwen runs the verifier changed nothing in 64
+of 80 questions, and those alone differ by six right answers. The saved responses of each full
+run are therefore replayed with the verifier off (`--model replay:<run>/traces --no-verify`): the
+same first drafts, graded by the same code, compared with the final answers of the same run. No
+model is called and no new answer exists, but the runs go through the held-out gate and are in
+`evals/final-runs.jsonl` as `replay-*`.
+**Status of that comparison.** Added after seeing the qwen result, so it is exploratory. The
+comparison declared in decision 055 stays the headline of its table.
+**The hole.** `undeclared_figures` skipped any amount written after a hyphen, so a "-7.1%" typed
+into the prose was neither tied out nor reported. Found reading the qwen answers. A scan of every
+saved run with the corrected pattern finds one answer where a number went wholly unnoticed
+(`xbrl-ups-growth-en`, qwen with the verifier on) and two of Haiku without the verifier that had
+other numbers flagged already. No Claude figure changes; the untraced rate of qwen with the
+verifier is 1 of 80, not 0.
+**What was done.** Fixed after the last run on test, with unit tests. The tables stay as graded
+and describe the code of the commit each run records; no test run is repeated.
+**Alternatives.** Fix it and run qwen again (four hours for one answer, and test would be opened
+twice for one configuration); leave the hole and only document it (the demo would show unchecked
+negative numbers as if they were checked).
