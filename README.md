@@ -7,10 +7,10 @@ figure in an answer is checked against SEC XBRL data or the exact filing text an
 **verified in XBRL**, **found only in text** or **unverifiable**. When it can't back the figure
 that answers the question, it abstains instead of guessing.
 
-> **Status: Phase 4 of 6 done (in review).** The SEC data layer, the exact calculator, the
-> tie-out verifier, the MCP server, retrieval, the agent, the eval datasets and the harness are
-> done, and the first baseline has run (below). Next: the ablation matrix (Phase 5). See
-> [`docs/STATE.md`](docs/STATE.md) for what is done and how it was checked.
+> **Status: Phase 5 of 6 done.** The SEC data layer, the exact calculator, the tie-out verifier,
+> the MCP server, retrieval, the agent, the evals and the ablations are done
+> ([results](#results)). The public demo is next. See [`docs/STATE.md`](docs/STATE.md) for what
+> is done and how it was checked.
 
 ## Ask a question
 
@@ -41,9 +41,9 @@ The model works with the tools below and submits its answer with every figure as
 declared apart, with its source. TieOut then ties out each figure (no model involved), sends
 the problems back once, and abstains if a figure that answers the question is still not
 backed. Questions in Spanish get answers in Spanish, with figures written in Spanish format by
-code. `--model ollama:qwen3.5:9b` runs a local model through the same loop (in its first runs
-it found the right figures but once gave a revenue as the growth: tie-out checks figures, not
-whether they answer the question; see [`docs/STATE.md`](docs/STATE.md)). `--no-verify` and
+code. `--model ollama:qwen3.5:9b` runs a local model through the same loop, far less reliably
+([results](#results)): tie-out checks figures, not whether they answer the question.
+`--no-verify` and
 `--no-calc` are the ablations; every run leaves a JSONL trace with tokens, cost and latency.
 
 ## The tools on their own
@@ -130,20 +130,58 @@ the verifier), citation precision, errors, cost and latency, by language and que
 costs about $0.0009 a question ([report](docs/evidence/eval-smoke.md)); it found and fixed a
 bug in the set's gold rules before any test run.
 
-**Baseline: Claude Sonnet 5.5, verifier off** ([report and failure review](docs/evidence/eval-baseline.md)):
+### Results
 
-| TieOut-XBRL | accuracy | declined rightly | false abstention | fabricated figures | citation precision | cost / question |
-| --- | --- | --- | --- | --- | --- | --- |
-| dev (240) | 99.2% [97.5, 100.0] | 30 of 30 | 0 | 0.3% | 99.1% | $0.0119 |
-| test, final (400) | 96.5% [92.5, 99.5] | 50 of 50 | 0 | 0.7% | 97.9% | $0.0135 |
+TieOut-XBRL test, 400 questions about 25 companies, each configuration run once
+([full table](docs/evidence/ablation-tieout-xbrl.md)):
 
-The test number is reported as the locked set gave it, but all 14 wrong answers trace to seven
-questions whose gold measures another quantity than the one asked (Chevron's and Target's
-cash, Duke Energy's revenue); the model's answers match the filings, and so do the six figures
-the oracle flags as fabricated. The rules were fixed and the set rebuilt afterwards (version
-2: 13 test questions changed); the baseline's configuration reruns on it in Phase 5. The set
-is at ceiling for Sonnet without the verifier, so the verifier's effect has to show on weaker
-models and on FinanceBench (Phase 5).
+| Configuration | Accuracy | Answers with an untraced number | Cost / question |
+| --- | --- | --- | --- |
+| Haiku 5.5, full | 99.5% [98.8, 100.0] | 0.0% | $0.0010 |
+| Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.0010 |
+| Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.0010 |
+| Sonnet 5.5, full | 100.0% [99.2, 100.0] | 0.0% | $0.0126 |
+| Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $0.0124 |
+| Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $0.0120 |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/evidence/ablation-tieout-xbrl-pareto-dark.png">
+  <img alt="Accuracy against cost per question for the six configurations. Haiku 5.5 with verifier and calculator reaches 99.5% at $0.001; Sonnet 5.5 is between 99.8% and 100% at about $0.012." src="docs/evidence/ablation-tieout-xbrl-pareto-light.png" width="720">
+</picture>
+
+What they say, after reading every failure ([review](docs/evidence/ablation-review.md)):
+
+- **The verifier did not lower invented figures, because neither Claude model invented any.**
+  The project set out to show that it would; on these questions it cannot be shown.
+- **It makes figures traceable.** On FinanceBench, answers with at least one number that has no
+  traced source go from 37.6% to 2.4% with Haiku ([table](docs/evidence/ablation-financebench.md)).
+  This measure was chosen after seeing the runs, and untraced does not mean false.
+- **Its effect on accuracy is small:** +1.2 points [0.0, 2.5] for Haiku between two separate
+  runs, and +0.5 [0.0, 1.2] between the first drafts and the final answers of the same run. It
+  comes from fixing answers submitted in a broken format. For Sonnet it is zero.
+- **The cheap model is enough here:** Haiku with both parts is half a point below Sonnet at a
+  twelfth of the cost.
+
+A small local model, qwen3.5:9b, ran on a seeded sample of 80 of those questions
+([table](docs/evidence/ablation-qwen-sample.md), next to the Claude runs on the same 80):
+
+| Configuration | Accuracy | Declined an answerable question | Answers with an untraced number |
+| --- | --- | --- | --- |
+| qwen3.5:9b, full | 47.5% [35.4, 59.0] | 11.0% | 1 of 80 |
+| qwen3.5:9b, no verifier | 58.8% [47.5, 69.7] | 0.0% | 20.0% |
+
+- **With a weak model the verifier costs accuracy.** Comparing the first drafts of the full run
+  with its final answers, which leaves out the luck of two separate runs, it takes 7.5 points
+  [1.2, 15.4]: asked to repair a figure, qwen more often lost a right answer (8) than fixed a bad
+  one (2).
+- **Verified is not the same as right.** 26 of qwen's 29 wrong answers with the verifier on give
+  a true, verified amount in the place of the result: the net income where the margin was asked.
+  In 24 of them the right result had been computed and declared, and was left out of the
+  sentence.
+
+On FinanceBench only the 50 questions graded by code have an accuracy: 88% [77.3, 96.4] for
+Haiku with everything on. The rest wait for a person to validate the model judge. The first
+baseline, on an earlier version of the set, is in its [own report](docs/evidence/eval-baseline.md).
 
 ## How it is checked
 

@@ -11,6 +11,7 @@ from tests.unit.filing_docs import (
     press_release,
     ten_k,
     ten_k_f_pages,
+    ten_k_financial_section_inside_item_14,
     ten_q,
 )
 from tieout.filings.parse import InlineFact, ParsedDocument, TableData, parse_document
@@ -166,6 +167,43 @@ def test_f_pages_join_item_8() -> None:
     (table,) = k.tables.values()
     assert table.item == "8"
     assert table.scale is None
+
+
+def test_statements_printed_inside_a_later_item_join_item_8() -> None:
+    """Item 8 points to a financial section that follows Item 14: its statements, from the
+    auditor's report on, belong to Item 8, and Item 14 stops before them."""
+    k = parse_document(ten_k_financial_section_inside_item_14(), form="10-K")
+    assert list(k.sections) == ["7", "8", "9A", "14", "15", "16"]
+    _pointer, statements = k.sections["8"].spans
+    assert k.blocks[statements[0]].text.startswith("Report of Independent Registered")
+    assert k.sections["14"].spans[-1][1] == statements[0]
+    assert k.blocks[statements[1]].text.startswith("Item 15")  # up to the next Item
+    (table,) = k.tables.values()
+    assert table.item == "8"
+    assert table.scale == Decimal(1_000_000)  # the units line opening the financial section
+
+
+DECLARED_UNITS = b"""<html><body>
+<p>Presentation of Amounts. All amounts are presented in millions of dollars, unless otherwise
+specified. Certain prior period amounts have been reclassified.</p>
+<p>Deere &amp; Company</p><p>STATEMENTS OF CONSOLIDATED INCOME</p>
+<p>For the Years Ended October 27, 2024 and October 29, 2023</p>
+<table><tr><td></td><td>2024</td><td>2023</td></tr>
+<tr><td>Net sales and revenues</td><td>$51,716</td><td>$61,251</td></tr>
+<tr><td>Net income</td><td>7,100</td><td>10,166</td></tr></table>
+<p>Target Corporation</p><p>Consolidated Statements of Financial Position</p>
+<table><tr><td>(millions, except footnotes)</td><td>February 2, 2019</td></tr>
+<tr><td>Cash and cash equivalents</td><td>$1,556</td></tr>
+<tr><td>Inventory</td><td>9,497</td></tr></table>
+</body></html>"""
+
+
+def test_units_stated_for_the_whole_document_or_in_a_header_cell() -> None:
+    """Deere states its units once, for the whole document; Target in a header cell."""
+    tables = parse_document(DECLARED_UNITS).tables
+    assert tables["T1"].scale == Decimal(1_000_000)
+    assert tables["T2"].scale == Decimal(1_000_000)
+    assert tables["T1"].to_markdown().split("\n")[0].endswith("(in millions)")
 
 
 def test_documents_without_items() -> None:

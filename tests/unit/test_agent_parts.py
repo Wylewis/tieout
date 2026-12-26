@@ -45,6 +45,13 @@ def test_detect_language(text: str, lang: str) -> None:
         ("See Item 2.02 and EX-99.1 of the 10-K filed 2024-11-01 for Q3 FY2024.", []),
         ("As of September 28, 2024, Apple had {f1} in cash.", []),
         ("US$ 5 mil millones", ["US$ 5 mil millones"]),
+        # A minus sign does not hide a number (missed until decision 056).
+        ("Operating income decreased by -7.1% in fiscal 2025.", ["-7.1%"]),
+        ("It lost -$703 million, or $-1.19 a share (-0.4%).", ["-$703 million", "$-1.19", "-0.4%"]),
+        ("Cay\N{LATIN SMALL LETTER O WITH ACUTE} \N{MINUS SIGN}7,1%.", ["\N{MINUS SIGN}7,1%"]),
+        ("Margins of 3%-5%.", ["3%", "-5%"]),
+        # Hyphens that join are not signs.
+        ("The 10-K for 2024-25, filed 2026-09-26 (0000320193-26-000026), a 3-year plan.", []),
     ],
 )
 def test_undeclared_figures(answer: str, flagged: list[str]) -> None:

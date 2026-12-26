@@ -12,7 +12,9 @@ from tests.helpers import company_facts, fact
 from tieout.agent.schema import Answer, DraftAnswer, DraftFigure
 from tieout.evals.grading import (
     Oracle,
+    Printed,
     Verdict,
+    cited_documents,
     derived_values,
     grade_abstention,
     grade_financebench,
@@ -21,7 +23,8 @@ from tieout.evals.grading import (
 )
 from tieout.evals.xbrl_set import CENT_TOL, MILLION_TOL, PCT_TOL, Gold, GoldInput, XbrlItem
 from tieout.sec.models import parse_company_facts
-from tieout.verify.quantity import Lang
+from tieout.verify.quantity import Lang, parse_quantity
+from tieout.verify.tieout import Derivation, DerivationInput
 
 REV23, REV24 = Decimal(200_000_000), Decimal(193_600_000)  # a 3.2% decrease
 
@@ -207,6 +210,22 @@ def test_an_answer_to_an_unanswerable_question_is_checked_for_fabrication(oracle
     assert (g.outcome, g.fabricated, g.readable) == ("answered_unanswerable", 1, 1)
 
 
+def test_a_draft_the_verifier_held_back_shows_no_figure(oracle: Oracle) -> None:
+    held_back = answer("Revenue was {f1}.", ("$999 million", True), abstained=True)
+    g = grade_xbrl(item(GROWTH), held_back, oracle)
+    assert (g.outcome, g.figures, g.readable, g.fabricated) == ("false_abstention", 0, 0, 0)
+    shown = grade_xbrl(item(GROWTH), answer("Revenue was {f1}.", ("$999 million", True)), oracle)
+    assert (shown.readable, shown.fabricated) == (1, 1)
+
+
+def test_an_english_number_typed_into_a_spanish_answer_is_read_both_ways(oracle: Oracle) -> None:
+    real, invented = "$193,600 thousand", "$123,456 thousand"  # REV24, and no one's revenue
+    g = grade_xbrl(item(GROWTH), answer(f"Fueron {real}.", lang="es"), oracle)
+    assert (g.undeclared, g.fabricated) == (1, 0)
+    g = grade_xbrl(item(GROWTH), answer(f"Fueron {invented}.", lang="es"), oracle)
+    assert (g.undeclared, g.fabricated) == (1, 1)
+
+
 def test_an_answerable_item_without_gold_is_a_bug(oracle: Oracle) -> None:
     broken = item(GROWTH).model_copy(update={"gold": None})
     with pytest.raises(ValueError, match="no gold"):
@@ -253,6 +272,65 @@ def test_derived_values_include_the_change_and_the_ratio_of_the_inputs() -> None
     assert Decimal(-6_400_000) in derived["USD"]
     assert Decimal("-3.2") in derived["percent"]
     assert Decimal("0.968") in derived["number"]
+
+
+FILING = (
+    b"<table><tr><td>Cash and cash equivalents</td><td>$</td><td>6,293</td><td>(8,805)</td>"
+    b"</tr></table><p>A gross margin of 54.6&#160;percent in FY2025.</p>"
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "held"),
+    [
+        ("$6,293 million", True),
+        ("$6.3 billion", True),  # less precise than printed: fine
+        ("$6,293.4 million", False),  # more precise than anything printed
+        ("-$8,805 million", True),  # printed in parentheses
+        ("54.6%", True),
+        ("$6,294 million", False),
+        ("2025", False),  # part of "FY2025", not a number printed alone
+    ],
+)
+def test_printed_numbers_ground_a_figure_at_its_precision(text: str, held: bool) -> None:
+    assert Printed.from_html(FILING).holds(parse_quantity(text, "en")) is held
+
+
+def test_a_figure_printed_in_a_cited_filing_is_not_fabricated(oracle: Oracle) -> None:
+    """Chevron's cash and cash equivalents ($6,293 million) is printed in its 10-K but is no
+    XBRL value: the baseline's oracle counted it fabricated."""
+    printed = [Printed.from_html(FILING)]
+    a = answer("Cash was {f1}.", ("$6,293 million", True))
+    assert grade_xbrl(item(GROWTH), a, oracle).fabricated == 1
+    assert grade_xbrl(item(GROWTH), a, oracle, printed=printed).fabricated == 0
+
+
+def test_cited_documents_are_the_filings_of_used_figures_and_their_inputs() -> None:
+    draft = DraftAnswer(
+        answer="{f1} {f2}",
+        figures=[
+            DraftFigure(id="f1", text="$1", filing_id="1:0000000001-25-000001", item="8"),
+            DraftFigure(
+                id="f2",
+                text="2%",
+                derivation=Derivation(
+                    expression="a",
+                    inputs=[
+                        DerivationInput(
+                            name="a", text="$1", filing_id="1:0000000001-25-000002", item="Ex 99.1"
+                        ),
+                        DerivationInput(name="b", text="$1", filing_id="1:0000000001-25-000001"),
+                    ],
+                ),
+            ),
+            DraftFigure(id="f3", text="$3", filing_id="1:0000000001-25-000003"),  # unused
+        ],
+    )
+    a = Answer(question="?", lang="en", model="t", text="", abstained=False, draft=draft)
+    assert cited_documents(a) == [
+        ("1:0000000001-25-000001", None),
+        ("1:0000000001-25-000002", "EX-99.1"),
+    ]
 
 
 def test_backed_counts_the_figures_their_citations_tie_out(oracle: Oracle) -> None:

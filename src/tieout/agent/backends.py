@@ -5,6 +5,8 @@
 - `ollama:qwen3.5:9b`: a local model served by Ollama ($0).
 - `replay:<path>.messages.json`: the model responses of a saved run, in order. No model is
   called; the tools run again (offline from the SEC cache).
+- `replay:<directory>`: saved runs of many questions (`*.messages.json`), each replayed when
+  its question is asked: a whole eval run, offline (the CI eval smoke).
 
 Every model runs through the same agent loop, so differences between them are the models'.
 """
@@ -14,7 +16,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter, ModelResponse
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelMessagesTypeAdapter,
+    ModelRequest,
+    ModelResponse,
+    UserPromptPart,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.settings import ModelSettings
@@ -88,6 +96,44 @@ def replay_model(path: Path) -> FunctionModel:
     return FunctionModel(respond, model_name=f"replay:{path.name}")
 
 
+def _first_prompt(messages: list[ModelMessage]) -> str | None:
+    """The run's opening user message: the question and the language to answer in."""
+    for m in messages:
+        if isinstance(m, ModelRequest):
+            for part in m.parts:
+                if isinstance(part, UserPromptPart) and isinstance(part.content, str):
+                    return part.content
+    return None
+
+
+def replay_runs(directory: Path) -> FunctionModel:
+    """A model that answers each question with the responses saved for it in `directory`.
+
+    Stateless: the response to return is found from the question and the number of responses
+    already in the conversation, so questions can run concurrently and a repair round, which
+    continues the same conversation, gets the responses that followed."""
+    recorded: dict[str, list[ModelResponse]] = {}
+    for path in sorted(directory.glob("*.messages.json")):
+        messages = ModelMessagesTypeAdapter.validate_json(path.read_bytes())
+        prompt = _first_prompt(messages)
+        if prompt is not None:
+            recorded[prompt] = [m for m in messages if isinstance(m, ModelResponse)]
+
+    def respond(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
+        prompt = _first_prompt(messages) or ""
+        responses = recorded.get(prompt)
+        if responses is None:
+            msg = f"replay: no saved run in {directory} asks {prompt[:80]!r}"
+            raise ConfigError(msg)
+        n = sum(isinstance(m, ModelResponse) for m in messages)
+        if n >= len(responses):
+            msg = f"replay: the saved run for {prompt[:80]!r} has no more responses"
+            raise ConfigError(msg)
+        return responses[n]
+
+    return FunctionModel(respond, model_name=f"replay:{directory.name}")
+
+
 def build_backend(spec: str, settings: Settings) -> Backend:
     require_agent_extra()
     provider, sep, name = spec.partition(":")
@@ -100,6 +146,8 @@ def build_backend(spec: str, settings: Settings) -> Backend:
         return _ollama(name, settings)
     if provider == "replay":
         path = Path(name)
+        if path.is_dir():
+            return Backend(spec, replay_runs(path), ModelSettings(), priced=False, free=True)
         if not path.is_file():
             msg = f"replay: no saved run at {path}"
             raise ConfigError(msg)

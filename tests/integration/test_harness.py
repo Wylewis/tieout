@@ -17,6 +17,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.settings import ModelSettings
 
+from tests.helpers import company_facts
 from tieout.agent.backends import Backend
 from tieout.agent.orchestrator import Orchestrator
 from tieout.agent.schema import Answer, DraftAnswer, DraftFigure, FigureCheck, RunCost
@@ -43,6 +44,7 @@ from tieout.filings.sections import SectionReader
 from tieout.retrieval.search import FilingSearcher
 from tieout.sec.client import SecClient
 from tieout.sec.edgar import EdgarApi
+from tieout.sec.models import parse_company_facts
 from tieout.verify.tieout import TieOutChecker
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "sec"
@@ -471,20 +473,16 @@ async def services() -> AsyncIterator[Services]:
         yield Services(api, reader, FilingSearcher(reader, mode="bm25"), TieOutChecker(api, reader))
 
 
-def scripted(figure_text: str) -> FunctionModel:
+def scripted(figure_text: str, **source: str) -> FunctionModel:
+    """Looks revenue up, then answers with `figure_text`, cited to `source` (default: XBRL)."""
+
     def respond(messages: list[ModelMessage], _: AgentInfo) -> ModelResponse:
         turn = sum(isinstance(m, ModelResponse) for m in messages)
         if turn == 0:
             args = {"ticker": "AAPL", "concept": "revenue", "period": "FY2024"}
             return ModelResponse(parts=[ToolCallPart("get_xbrl_fact", args)])
-        figure = {
-            "id": "f1",
-            "text": figure_text,
-            "key": True,
-            "entity": "AAPL",
-            "concept": "revenue",
-            "period": "FY2024",
-        }
+        cited = source or {"entity": "AAPL", "concept": "revenue", "period": "FY2024"}
+        figure = {"id": "f1", "text": figure_text, "key": True, **cited}
         return ModelResponse(
             parts=[
                 ToolCallPart("submit_answer", {"answer": "Revenue was {f1}.", "figures": [figure]})
@@ -517,3 +515,35 @@ async def test_a_run_of_the_real_orchestrator_without_the_verifier_is_audited(
     assert [c.status for c in result.answer.figures] == [None]  # the answer itself was not checked
     assert result.answer.trace_path is not None
     assert await anyio.Path(result.answer.trace_path).is_file()
+
+
+APPLE_10K = "320193:0000320193-26-000026"  # fiscal 2026, recorded in tests/fixtures/sec
+
+
+@pytest.mark.parametrize(
+    ("text", "filing_id", "fabricated"),
+    [
+        ("$416,161 million", APPLE_10K, 0),  # fiscal 2025 net sales, printed as a comparative
+        ("$416,162 million", APPLE_10K, 1),  # printed nowhere
+        ("$416,161 million", "789019:0001193125-26-436133", 1),  # another company: never read
+    ],
+)
+async def test_the_oracle_grounds_figures_printed_in_a_cited_filing(
+    tmp_path: Path, services: Services, text: str, filing_id: str, fabricated: int
+) -> None:
+    """With no XBRL value to compare (an empty companyfacts here) and not the gold, a figure the
+    cited 10-K prints is not fabricated: the oracle reads the filing's numbers itself."""
+    items = [xbrl_item(1)]
+    cfg = config(items, verify=False)
+    run_dir, _ = open_run(cfg, tmp_path)
+    empty = parse_company_facts(company_facts(320193, "Apple Inc.", {}))
+    runner = EvalRunner(
+        cfg,
+        backend=backend(model=scripted(text, entity="AAPL", filing_id=filing_id)),
+        services=services,
+        oracle=Oracle({"AAPL": empty}),
+        judge=None,
+        run_dir=run_dir,
+    )
+    await runner.run(items)
+    assert read_results(run_dir)[items[0].id].grade.fabricated == fabricated

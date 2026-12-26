@@ -2,7 +2,99 @@
 
 Only what is done and checked. Each entry says how it was checked.
 
-## Phase 4: datasets, eval harness, baseline (done, in review)
+## Phase 5: ablations, Pareto frontier, eval smoke in CI (done)
+
+Last updated: 2026-12-25.
+
+### Done
+
+| Piece | What it does | Evidence |
+| --- | --- | --- |
+| Table units and Item 8 | The parser reads a table's units from header cells and from statements made once for the whole document, and joins statements printed under a later Item to Item 8 (decision 045) | `tests/unit/test_parse.py`, `tests/unit/test_numbers.py`; [section cross-check](evidence/section-crosscheck.md) (below) |
+| Tie-out hints | A derivation that rescales its result or gives the opposite sign is named, so the repair round can fix it; what counts as a match is unchanged (decision 046) | `tests/unit/test_tieout.py`; [adversarial set](evidence/tieout-adversarial.md) unchanged |
+| Fabricated-figure oracle | Also accepts a number printed in a filing the answer cites, read by its own reader (decision 047) | `tests/unit/test_grading.py`, `tests/integration/test_harness.py` |
+| Eval smoke in CI | Ten recorded dev answers replayed through the CLI on every PR with SEC offline; any changed grade fails the build (decision 048) | `.github/workflows/ci.yml`, `tests/integration/test_eval_smoke.py` |
+| `tieout eval matrix` | Configurations side by side with 95% intervals, paired effect of the verifier and of the calculator per model, Pareto frontier and its plot; `--exclude` a company, `--kind` of question (decision 049) | `tests/unit/test_matrix.py` |
+| Pinned SEC data | Runs days apart read the same responses as each other and as the gold (decision 051) | `tests/unit/test_client.py` |
+| Runs over the same items | `eval matrix` refuses runs that planned different items unless `--shared` keeps the ones they have in common (decision 055) | `tests/unit/test_matrix.py` |
+| Untraced answers | Share of answers showing a number tie-out does not trace, in every report; defined after the first runs (decision 054) | `tests/unit/test_matrix.py` |
+| Minus signs | A number typed into the prose after a hyphen is now caught; found on test, fixed after the last run (decision 056) | `tests/unit/test_agent_parts.py` |
+| Set built as of a date | TieOut-XBRL ignores what was filed after 2026-12-07, so `scripts/build_xbrl_set.py --check` gives the committed set on any day (decision 057) | `tests/unit/test_xbrl_set.py`; `--check` on 2026-12-25: same as the committed set |
+| Judge validation tool | A sheet of 40 judged FinanceBench answers to label by hand, and the judge's agreement with the labels | `tests/unit/test_labels.py` |
+
+**Section cross-check.** Agreement with edgartools (word overlap of 0.9 or more) went from 307
+to 304 of 322 Items with the parser change. Two are by design: NVIDIA prints its statements
+under Item 15 and they now join Item 8, where edgartools leaves them in Item 15. The third is
+Johnson & Johnson's Item 2, just under 0.9: its two tables of square feet now say "(in
+thousands)", which their header cell states.
+
+### Results (2026-12-24 and 2026-12-25)
+
+All runs read the SEC responses cached on 2026-12-06 and 2026-12-07, with reranked retrieval.
+Every held-out run is in `evals/final-runs.jsonl`; the reading of each failure is in the
+[review](evidence/ablation-review.md).
+
+- **Dev controls** (240 items, both parts on), before opening test: Haiku 5.5 98.8%
+  [97.5, 100.0] (`control-haiku-dev-full`, $0.2454) and Sonnet 5.5 100.0% [98.8, 100.0]
+  (`control-sonnet-dev-full`, $2.8551). The Haiku control showed two defects of the grader,
+  fixed before any test run (decision 053); neither model, prompt nor verifier changed after it.
+- **TieOut-XBRL test, version 2** (400 items, 25 companies, commit `55b1d79`, no errors;
+  [table](evidence/ablation-tieout-xbrl.md)):
+
+  | Configuration | Accuracy | Untraced answers | Cost of the run | p50 |
+  | --- | --- | --- | --- | --- |
+  | Haiku 5.5, full | 99.5% [98.8, 100.0] | 0.0% | $0.4109 | 6.0 s |
+  | Haiku 5.5, no verifier | 98.2% [97.0, 99.2] | 7.2% | $0.3793 | 5.8 s |
+  | Haiku 5.5, no calculator | 96.0% [93.2, 98.2] | 0.2% | $0.4052 | 5.2 s |
+  | Sonnet 5.5, full | 100.0% [99.2, 100.0] | 0.0% | $5.0496 | 6.0 s |
+  | Sonnet 5.5, no verifier | 99.8% [99.2, 100.0] | 2.2% | $4.9689 | 6.0 s |
+  | Sonnet 5.5, no calculator | 100.0% [99.2, 100.0] | 0.0% | $4.7831 | 5.5 s |
+
+  - Verifier, accuracy: Haiku +1.2 points [0.0, 2.5], Sonnet +0.2 [0.0, 0.8]. Calculator: Haiku
+    +3.5 [1.0, 6.2], Sonnet 0.0.
+  - Fabricated figures: 0 in five of the six. The 0.4% of Haiku without the verifier is one
+    answer in a broken format whose amounts are the reported ones.
+  - Without Chevron, Deere and Target, whose filings the parser changes were checked on
+    (decision 045): verifier +0.9 [-0.3, 2.0], calculator +2.9 [0.6, 5.2] for Haiku
+    ([table](evidence/ablation-tieout-xbrl-sensitivity.md)).
+- **FinanceBench, Haiku 5.5** (125 questions, 31 companies, no errors;
+  [tables](evidence/ablation-financebench.md)): on the 50 graded by code, 88% [77.3, 96.4] full,
+  82% [70.6, 92.7] without the verifier, 92% [81.6, 100.0] without the calculator. On all 125,
+  answers with an untraced number: 2.4%, 37.6% and 4.0%. $0.3005, $0.2477 and $0.2860.
+- **qwen3.5:9b, a sample of 80 questions** (local, $0; 2026-12-25, commit `772e471`;
+  [table](evidence/ablation-qwen-sample.md), decision 055): 47.5% [35.4, 59.0] full and 58.8%
+  [47.5, 69.7] without the verifier; 5 and 2 errors; mean 76.9 s and 67.6 s a question.
+  - Verifier, accuracy: -11.2 points [-21.2, -1.4] between the two runs, -7.5 [-15.4, -1.2]
+    between the full run's first drafts and its final answers (decision 056, exploratory).
+  - 26 of the 29 wrong answers of the full run show a verified input in the place of the result.
+- **First drafts against final answers of the same run** (replayed, no model called; decision
+  056, exploratory): Haiku 99.0% to 99.5%, +0.5 points [0.0, 1.2], 30 drafts sent back; Sonnet
+  100.0% in both, 7 sent back. Part of the +1.2 between Haiku's two runs is therefore luck.
+- **The thesis.** The verifier does not lower invented figures here, because neither Claude
+  model invents them, and qwen shows two false numbers in 160 answers. It makes figures
+  traceable, by a measure defined after the runs (decision 054). What it does to accuracy depends
+  on the model: a little better for Haiku, nothing for Sonnet, worse for qwen, which cannot
+  repair what it is told is wrong.
+
+- **The cached SEC data was refreshed after the last run, by mistake** (decision 057): 40
+  companyfacts, 155 lists of filings and the ticker table are no longer the copies the runs read.
+  No result changes, but a new run does not pair with these: compare new runs with each other.
+
+Test run on 2026-12-25: 652 passed, 4 live tests deselected.
+
+### Pending (carried to Phase 6)
+
+- **Judge validation:** 40 FinanceBench answers labeled by Diego
+  (`scripts/judge_labels.py sheet` wrote them to the cache), to report the judge's agreement.
+  Until then the 75 FinanceBench questions a model grades have no accuracy.
+- **An unused key figure:** send the draft back when the figure marked as the answer is not in the
+  sentence. With the verifier on it would have flagged 20 of qwen's 29 wrong answers and none of
+  its 33 right ones, but it was found on test: measure it on dev first, both ways
+  ([review](evidence/ablation-review.md)).
+- **Not run:** Opus 5.5, for cost (decision 050), and qwen without the calculator, for time
+  (decision 055).
+
+## Phase 4: datasets, eval harness, baseline (done, merged)
 
 Last updated: 2026-12-07.
 

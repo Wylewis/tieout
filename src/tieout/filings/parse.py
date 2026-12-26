@@ -28,7 +28,7 @@ from lxml import etree
 from lxml import html as lxml_html
 from pydantic import BaseModel
 
-from tieout.filings.numbers import DASHES, detect_scale, parse_number
+from tieout.filings.numbers import DASHES, declared_scale, detect_scale, parse_number
 
 IX_NS = "http://www.xbrl.org/2013/inlineXBRL"
 XSI_NIL = "{http://www.w3.org/2001/XMLSchema-instance}nil"
@@ -307,6 +307,14 @@ def fact_value(el: etree._Element) -> Decimal | None:
 # --------------------------------------------------------------------------------------------
 
 
+def _header_scale(caption: str | None, rows: list[list[str]]) -> Decimal | None:
+    """Units the table states itself: in its caption, a header cell ("(millions, except
+    footnotes)", "Millions of dollars") or anywhere in its first rows ("dollars in millions")."""
+    head = rows[:3]
+    texts = [caption or "", *(cell for row in head for cell in row), " ".join(map(" ".join, head))]
+    return next((s for text in texts if (s := detect_scale(text)) is not None), None)
+
+
 def _merge_cells(texts: list[str]) -> list[str]:
     """['$', '1,234', ''] → ['$1,234']; ['(12', ')'] → ['(12)']; ['5.1', '%'] → ['5.1%']."""
     out: list[str] = []
@@ -338,6 +346,7 @@ class _Builder:
         self.dei: dict[str, str] = {}
         self._buf: list[str] = []
         self._header: list[etree._Element] = []
+        self.declared: Decimal | None = None  # units the document last stated for what follows
 
     # -- facts --------------------------------------------------------------------------------
     def add_fact(
@@ -381,6 +390,7 @@ class _Builder:
         self._buf.clear()
         if text:
             self.blocks.append(Block(kind="text", text=text))
+            self.declared = declared_scale(text) or self.declared
 
     def walk(self, el: etree._Element, *, same_line: bool = False) -> None:
         """Walk `el` into blocks. `same_line`: an absolutely positioned element at the same
@@ -443,13 +453,10 @@ class _Builder:
             and (fid := self.add_fact(f, hidden=False, block=index, table_id=table_id))
         ]
         caption = self._caption()
-        header_text = " ".join(" ".join(r) for r in rows[:3])
         self.tables[table_id] = TableData(
             table_id=table_id,
             caption=caption,
-            scale=(
-                detect_scale(caption or "") or detect_scale(header_text) or self._context_scale()
-            ),
+            scale=_header_scale(caption, rows) or self._context_scale() or self.declared,
             rows=rows,
             fact_ids=fact_ids,
         )
@@ -661,14 +668,35 @@ def _attach_f_pages(sections: dict[str, Section], blocks: list[Block], form: str
     if _text_between(blocks, start8 - 1, end8) >= 3000:
         return
     last_start = max(s.spans[0][0] for s in sections.values())
-    for j in range(max(end8, last_start), len(blocks)):
-        if blocks[j].kind == "text" and _AUDITOR_RE.search(blocks[j].text):
-            for s in sections.values():  # the section that contained these pages now stops
-                s_start, s_end = s.spans[-1]
-                if s_start < j < s_end:
-                    s.spans[-1] = (s_start, j)
-            item8.spans.append((j, len(blocks)))
+    tail = range(max(end8, last_start), len(blocks))
+    j = next((j for j in tail if _auditor_report(blocks[j], heading=False)), None)
+    end = len(blocks)
+    if j is None:
+        # Statements placed between later Items (Chevron's financial section follows Item 14):
+        # the first heading of an auditor's report after Item 8, up to the next Item.
+        after8 = range(end8, len(blocks))
+        j = next((j for j in after8 if _auditor_report(blocks[j], heading=True)), None)
+        if j is None:
             return
+        end = next((s.spans[-1][1] for s in sections.values() if _contains(s, j)), end)
+    for s in sections.values():  # the section that contained these pages now stops
+        s_start, s_end = s.spans[-1]
+        if s_start < j < s_end:
+            s.spans[-1] = (s_start, j)
+    item8.spans.append((j, end))
+
+
+def _auditor_report(block: Block, *, heading: bool) -> bool:
+    if block.kind != "text":
+        return False
+    if heading:
+        return len(block.text) <= MAX_HEADING_CHARS and _AUDITOR_RE.match(block.text) is not None
+    return _AUDITOR_RE.search(block.text) is not None
+
+
+def _contains(section: Section, index: int) -> bool:
+    start, end = section.spans[-1]
+    return start < index < end
 
 
 # --------------------------------------------------------------------------------------------

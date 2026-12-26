@@ -3,7 +3,13 @@ from __future__ import annotations
 import pytest
 
 # Settings read these from the environment; a developer's shell must not change test results.
-_TIEOUT_ENV = ("SEC_USER_AGENT", "TIEOUT_CACHE_DIR", "TIEOUT_OFFLINE", "TIEOUT_SEC_MAX_RPS")
+_TIEOUT_ENV = (
+    "SEC_USER_AGENT",
+    "TIEOUT_CACHE_DIR",
+    "TIEOUT_OFFLINE",
+    "TIEOUT_SEC_MAX_RPS",
+    "TIEOUT_SEC_PINNED",
+)
 
 
 @pytest.fixture

@@ -49,14 +49,16 @@ from tieout.agent.schema import Answer
 from tieout.agent.trace import response_usd
 from tieout.agent.verifier import check_draft
 from tieout.config import Settings
-from tieout.errors import ConfigError, TieOutError
+from tieout.errors import ConfigError, NotFoundError, TieOutError
 from tieout.evals import financebench
 from tieout.evals.financebench import FinanceBenchItem
 from tieout.evals.grading import (
     JUDGE_INSTRUCTIONS,
     Grade,
     Oracle,
+    Printed,
     Verdict,
+    cited_documents,
     grade_abstention,
     grade_financebench,
     grade_xbrl,
@@ -68,7 +70,7 @@ from tieout.evals.xbrl_set import file_hash as xbrl_file_hash
 from tieout.evals.xbrl_set import split_path as xbrl_split_path
 from tieout.filings.sections import SectionReader
 from tieout.retrieval.search import FilingSearcher
-from tieout.sec.edgar import EdgarApi
+from tieout.sec.edgar import EdgarApi, parse_filing_id
 from tieout.verify.quantity import Lang
 from tieout.verify.tieout import Status, TieOutChecker
 
@@ -198,6 +200,21 @@ async def build_oracle(api: EdgarApi, items: Sequence[EvalItem]) -> Oracle | Non
     return Oracle({t: await api.company_facts((await api.resolve(t)).cik) for t in tickers})
 
 
+async def _read_printed(
+    api: EdgarApi, cik: int, accession: str, exhibit: str | None
+) -> Printed | None:
+    """A cited filing's primary document (or exhibit) as printed numbers; None if missing."""
+    try:
+        filing = await api.filing(cik, accession)
+        url: str | None = filing.primary_doc_url
+        if exhibit is not None:
+            docs = await api.filing_documents(filing)
+            url = next((d.url for d in docs if d.doc_type.upper() == exhibit), None)
+        return Printed.from_html(await api.document(url)) if url else None
+    except TieOutError:
+        return None
+
+
 def data_hash(dataset: Dataset, split: str) -> str:
     """What the items were read from: the split file's hash, or FinanceBench's pinned revision."""
     if dataset == "tieout-xbrl":
@@ -219,6 +236,7 @@ class RunConfig(BaseModel):
     calc: bool
     judge_model: str
     retrieval_mode: str
+    sec_pinned: bool = False  # SEC responses read from the cache whatever their age
     item_ids: list[str]
     data: str  # data_hash()
     final: bool = False
@@ -299,6 +317,7 @@ def plan_run(
         calc=calc,
         judge_model=judge_model if dataset == "financebench" else "",
         retrieval_mode=settings.retrieval_mode,
+        sec_pinned=settings.sec_pinned,
         item_ids=[i.id for i in items],
         data=data_hash(dataset, split),
         final=final,
@@ -333,8 +352,9 @@ def git_commit() -> str | None:
             text=True,
             check=True,
         ).stdout.strip()
+        # the final-run log aside: the runs themselves write it
         dirty = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],  # noqa: S607
+            ["git", "status", "--porcelain", "-uno", "--", ":/", ":!/evals/final-runs.jsonl"],  # noqa: S607
             capture_output=True,
             text=True,
             check=True,
@@ -500,6 +520,7 @@ class EvalRunner:
         self.done = 0
         self._finished = anyio.Condition()  # notified each time a question finishes
         self.unpriced = False  # a priced model returned no cost: the cap cannot be enforced
+        self._printed: dict[tuple[str, str | None], Printed | None] = {}
 
     # -- budget ---------------------------------------------------------------------------
 
@@ -582,6 +603,28 @@ class EvalRunner:
             usd = sum(known, Decimal(0)) if len(known) == len(prices) else None
             return run.output, usd
 
+    async def _printed_in(self, item: XbrlItem, answer: Answer) -> list[Printed]:
+        """Numbers printed in the cited filings of the item's companies, for the oracle."""
+        cited = cited_documents(answer)
+        if not cited:
+            return []
+        api = self.services.api
+        ciks = {(await api.resolve(t)).cik for t in item.tickers}
+        out = []
+        for filing_id, exhibit in cited:
+            try:
+                cik, accession = parse_filing_id(filing_id)
+            except NotFoundError:
+                continue
+            if cik not in ciks:
+                continue
+            key = (filing_id, exhibit)
+            if key not in self._printed:
+                self._printed[key] = await _read_printed(api, cik, accession, exhibit)
+            if (printed := self._printed[key]) is not None:
+                out.append(printed)
+        return out
+
     async def _grade(
         self, item: EvalItem, answer: Answer, statuses: list[Status | None] | None
     ) -> tuple[Grade, Decimal | None]:
@@ -589,7 +632,12 @@ class EvalRunner:
             if self.oracle is None:
                 msg = "TieOut-XBRL needs the fabricated-figure oracle"
                 raise ConfigError(msg)
-            return grade_xbrl(item.xbrl, answer, self.oracle, statuses), None
+            grade = grade_xbrl(item.xbrl, answer, self.oracle, statuses)
+            if grade.fabricated:  # read the cited filings only when XBRL leaves a figure bare
+                printed = await self._printed_in(item.xbrl, answer)
+                if printed:
+                    grade = grade_xbrl(item.xbrl, answer, self.oracle, statuses, printed)
+            return grade, None
         fb = item.financebench
         if fb is None:
             msg = f"{item.id}: no source item to grade against"

@@ -25,8 +25,9 @@ jobs:
           enable-cache: true
       # The agent extra (pydantic-ai) is light and tested here. The retrieval extra (torch,
       # sentence-transformers) is not: its tests use stand-in encoders and BM25.
+      # The plots extra (matplotlib) is here so mypy sees its types and the plot test runs.
       - name: Install (exactly what uv.lock says)
-        run: uv sync --locked --extra agent
+        run: uv sync --locked --extra agent --extra plots
       - name: Lint
         run: |
           uv run ruff check
@@ -35,6 +36,19 @@ jobs:
         run: uv run mypy
       - name: Tests (offline; live SEC tests are deselected)
         run: uv run pytest --cov=tieout --cov-report=term-missing
+      # Ten TieOut-XBRL dev answers recorded from Claude Haiku 5.5 (verifier on), replayed
+      # through the CLI on recorded SEC data, then checked against their recorded grades.
+      - name: Eval smoke (10 dev items replayed, SEC offline)
+        env:
+          SEC_USER_AGENT: tieout-ci
+          TIEOUT_OFFLINE: "1"
+          TIEOUT_RETRIEVAL_MODE: bm25
+          TIEOUT_CACHE_DIR: ${{ runner.temp }}/tieout-cache
+        run: |
+          cp -R tests/fixtures/eval-smoke/sec "$TIEOUT_CACHE_DIR"
+          uv run tieout eval run --split dev --limit 10 \
+            --model replay:tests/fixtures/eval-smoke/traces --run-id ci-smoke
+          uv run python scripts/build_eval_smoke.py --check "$TIEOUT_CACHE_DIR/evals/runs/ci-smoke"
 
   secrets:
     name: Secret scan

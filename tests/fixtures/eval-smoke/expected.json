@@ -1,0 +1,104 @@
+{
+  "xbrl-bac-cross-en": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-bac-missing-en": {
+    "outcome": "abstained",
+    "fabricated": 0,
+    "backed": null,
+    "statuses": null,
+    "repaired": false
+  },
+  "xbrl-googl-cagr-es": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-intc-lookup-es": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 1,
+    "statuses": [
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-mcd-growth-es": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-mcd-lookup-en": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 1,
+    "statuses": [
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-mrk-margin-es": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-unh-cross-en": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-vz-growth-en": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  },
+  "xbrl-vz-margin-es": {
+    "outcome": "right",
+    "fabricated": 0,
+    "backed": 3,
+    "statuses": [
+      "verified_xbrl",
+      "verified_xbrl",
+      "verified_xbrl"
+    ],
+    "repaired": false
+  }
+}

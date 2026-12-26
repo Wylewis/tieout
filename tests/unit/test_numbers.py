@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from tieout.filings.numbers import detect_scale, parse_number
+from tieout.filings.numbers import declared_scale, detect_scale, parse_number
 
 
 @pytest.mark.parametrize(
@@ -59,8 +59,33 @@ def test_parse_number_decimals(value: Decimal) -> None:
         ("(In millions, except per-share amounts)", Decimal(1_000_000)),
         ("Dollars in thousands", Decimal(1_000)),
         ("in Billions", Decimal(10**9)),
+        ("(millions, except footnotes)", Decimal(1_000_000)),
+        ("($ in thousands)", Decimal(1_000)),
+        ("Millions of dollars", Decimal(1_000_000)),
         ("Total net sales", None),
+        ("At December 31 Millions of dollars", None),  # a units cell is read cell by cell
+        ("we invested billions of dollars", None),
     ],
 )
 def test_detect_scale(text: str, expected: Decimal | None) -> None:
     assert detect_scale(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Millions of dollars, except per-share amounts", Decimal(1_000_000)),
+        ("(In thousands, except per share data)", Decimal(1_000)),
+        ("(Dollars in millions)", Decimal(1_000_000)),
+        (
+            "Basis. All amounts are presented in millions of dollars, unless otherwise "
+            "specified. Certain amounts were reclassified.",
+            Decimal(1_000_000),
+        ),
+        ("Millions of customers use our products", None),
+        ("Revenue was $5 million in 2024.", None),
+        ("The table below is in millions.", None),  # states the units of one table only
+    ],
+)
+def test_declared_scale(text: str, expected: Decimal | None) -> None:
+    assert declared_scale(text) == expected

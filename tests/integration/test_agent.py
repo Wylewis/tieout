@@ -7,6 +7,7 @@ Apple's recorded XBRL facts, the repair round, abstention, rendering, traces and
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +31,7 @@ from tieout.agent.orchestrator import AskOptions, Orchestrator
 from tieout.agent.render import render_text
 from tieout.agent.schema import Answer
 from tieout.config import Settings
+from tieout.errors import ConfigError
 from tieout.filings.sections import SectionReader
 from tieout.retrieval.search import FilingSearcher
 from tieout.sec.client import SecClient
@@ -358,6 +360,31 @@ async def test_the_trace_records_every_step_and_replays(rig: Rig, tmp_path: Path
     assert again.text == answer.text
     assert again.repaired
     assert again.cost.usd == 0
+
+
+async def test_a_folder_of_saved_runs_replays_each_question_it_holds(
+    rig: Rig, tmp_path: Path
+) -> None:
+    """`replay:<folder>` finds a question's saved run by its prompt, repair round included,
+    and refuses a question it has no run for (how the CI eval smoke replays a whole run)."""
+    answer, _ = await rig.ask(QUESTION, LOOKUP, [WRONG], [RIGHT])
+    assert answer.trace_path is not None
+    folder = tmp_path / "runs"
+    folder.mkdir()
+    saved = Path(answer.trace_path.removesuffix(".jsonl") + ".messages.json")
+    shutil.copyfile(saved, folder / "q1.messages.json")
+    replay = build_backend(f"replay:{folder}", Settings(_env_file=None, cache_dir=tmp_path))
+    orchestrator = Orchestrator(
+        replay,
+        api=rig.api,
+        reader=rig.reader,
+        searcher=FilingSearcher(rig.reader, mode="bm25"),
+        checker=TieOutChecker(rig.api, rig.reader),
+    )
+    again = await orchestrator.ask(QUESTION)
+    assert (again.text, again.repaired) == (answer.text, True)
+    with pytest.raises(ConfigError, match="no saved run"):
+        await orchestrator.ask("What was Apple's net income in fiscal 2024?")
 
 
 async def test_messages_sent_to_the_model_carry_the_tool_results(rig: Rig) -> None:

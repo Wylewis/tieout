@@ -573,3 +573,224 @@ another quantity than the question. A Phase 5 matrix will spend most of its budg
 set, so it should be right; the baseline's configuration reruns on version 2 as part of that
 matrix. The same aliases fed the agent's own tool, which returned Chevron's restricted-cash
 total when asked for cash.
+
+## 045. Table units from header cells and whole-document statements; Item 8 by its auditor's report (2026-12-07)
+
+**Decision.** The filing parser takes a table's units from its caption, then from each cell of
+its first three rows ("(millions, except footnotes)", "Millions of dollars"), then from the
+text just before the table, and last from units the document declares once for all of its
+tables: a short units line, or a sentence such as "All amounts are presented in millions of
+dollars, unless otherwise specified", which holds until the next declaration. When Item 8
+only points to statements printed under a later Item heading, they join Item 8 from the
+auditor's report heading that follows Item 8 to the end of the section that contains it.
+**Alternatives.** Units from captions and the preceding text only (misses the cases above);
+infer the scale from the size of the numbers (guesses where the filing states it).
+**Why.** Of the 18 test figures tie-out did not back in the version 1 baseline, 9 were correct
+figures in tables whose units the parser missed or in statements it did not place under
+Item 8. With the verifier on, they would have turned right answers into abstentions.
+**Where these fixes came from.** The failure classes behind this decision and decisions 046
+and 047 were found by reviewing the version 1 test run (decision 043), and the parser was
+checked on the filings where they appeared, which belong to test-split companies (Chevron,
+Deere, Target). The fixes are general rules tested on synthetic documents, and the agent was
+only run on dev, but the Phase 5 test numbers are not blind to these failure classes. So,
+decided before any Phase 5 test run: the matrix report gives every configuration's results
+without those three companies next to the full ones, and the full dev runs (decision 050)
+measure the changes on companies that review never looked at.
+
+## 046. Tie-out names rescaled and reversed derivations; derivations work in full units (2026-12-07)
+
+**Decision.** When a derivation does not reproduce its figure, tie-out also tries the
+recomputed value times 10^3, 10^6 or 10^9 and with the opposite sign; if one of those agrees,
+the hint says the expression rescales the amount or gives the opposite sign, so the repair
+round can fix it. The tool guidance says that TieOut recomputes in full units (no
+"/ 1000000" in an expression), that a reported value keeps its sign, that a change described
+in words may be a positive amount if its derivation computes earlier - later, and that no
+unit follows a figure's placeholder. Matching is unchanged: a hint explains a failure and
+never passes a figure (decisions 020-021).
+**Alternatives.** Accept a derivation that agrees after rescaling (a looser rule, and one more
+way for a wrong figure to pass); leave the model to abstain.
+**Why.** In the version 1 test baseline, six correct answers rescaled inside their derivation
+and two stated a decrease against later - earlier. Both fail tie-out for a reason the model
+can fix once it is named.
+
+## 047. The fabricated-figure oracle also reads the filings an answer cites (2026-12-07)
+
+**Decision.** A figure that no companyfacts value grounds is looked up in the filings the
+answer cites (its figures' sources and their derivations' inputs), restricted to the item's
+companies. Every number printed there, read by the oracle's own tag-stripping reader at
+scales 1, 10^3, 10^6 and 10^9, grounds the figure if it agrees at the figure's precision or a
+finer one. Cited filings are only fetched for figures XBRL leaves ungrounded.
+**Alternatives.** Reuse TieOut's filing parser (a parser bug would then hide in the system and
+in its grader at once); keep companyfacts only.
+**Why.** The version 1 baseline counted six correct figures printed only in Chevron's 10-K as
+fabricated, the known limitation of decision 039. A grader that shares code with what it grades
+cannot see that code's mistakes, so the reader uses no part of the verifier, calculator or
+parser.
+
+## 048. Replay by folder; an eval smoke on every PR (2026-12-07)
+
+**Decision.** `replay:<folder>` answers each question with the run saved for it, found by its
+first prompt and the number of model responses so far: stateless, so questions replay
+concurrently and a repair round gets the responses that followed. CI replays ten recorded dev
+answers of Haiku 5.5 with the verifier on (`tests/fixtures/eval-smoke/`: the traces, the
+3.2 MB of SEC responses they need and their grades) through `tieout eval run` with SEC
+offline, and fails if any grade differs.
+**Alternatives.** Call a model in CI (spends credits, and its answers change from run to run);
+unit tests only (a change in parsing, tie-out or grading that alters a real answer's grade
+would pass).
+**Why.** Everything that moves an eval number apart from the model (parser, tie-out, oracle,
+grading) runs end to end on real filings on every PR, at no cost. Reading cited filings only
+for ungrounded figures (decision 047) halved the fixture, from 6.1 MB.
+
+## 049. The ablation matrix: paired effects, a Pareto frontier, one plot in two themes (2026-12-07)
+
+**Decision.** `tieout eval matrix` takes runs over the same items of one version of a set (it
+refuses others) and reports, per configuration, accuracy, false abstention, fabricated
+figures, answers fabricating, citation precision, cost per question and median latency, with
+95% cluster-bootstrap intervals; per model, the paired difference of removing the verifier
+and of removing the calculator; and the Pareto frontier, where a run is on the frontier if it
+is more accurate than every cheaper run. The plot puts cost per question on a symmetric log
+axis, linear below $0.0001 so that $0 local runs appear; color says which configuration and
+marker shape repeats it, each model is named once above its runs, the frontier is a staircase
+and the intervals are bars. It is written in light and dark themes, as SVG with real text and
+as PNG.
+**Alternatives.** One plot per model; color by model (the configuration, which is the point,
+would need a second cue anyway); a linear cost axis (everything below Sonnet piles up at zero).
+**Why.** The thesis is a paired claim, the same questions with and without the verifier, so
+the effect is a paired difference with its own interval, not two intervals that overlap. The
+x position already says which model a point is; color is left for what was ablated.
+
+## 050. Matrix budget: Haiku and Sonnet in three configurations, no Opus, dev first (2026-12-07)
+
+**Decision.** Approved by Diego on 2026-12-07, with $8.29 of the month's $100 of credits
+spent: Haiku 5.5 and Sonnet 5.5, each full, without the verifier and without the calculator,
+on TieOut-XBRL test version 2 (estimated $1.5 and $16.4), each after a full dev run in the
+full configuration (estimated $0.25 and $3) that checks the Phase 5 changes before test.
+Sonnet without the verifier runs again because its Phase 4 run is on version 1 and older
+code (decision 044). Opus 5.5 full (estimated $11.6) is left out. qwen3.5:9b runs locally at
+$0; its share is sized from a 10-question dev run.
+**Alternatives.** The full plan with Opus (about $33); Haiku only (about $2, with no Sonnet run
+on the current code).
+**Why.** The verifier's effect is measured by the Haiku and Sonnet pairs; Opus would add one
+point on the frontier for more than half the matrix's cost.
+
+## 051. Eval runs read pinned SEC data (2026-12-24)
+
+**Decision.** Every Phase 5 run sets `TIEOUT_SEC_PINNED=true`: a cached SEC response never
+expires and only what is missing is downloaded. A run's configuration records it.
+**Alternatives.** The normal cache (API responses expire after a day); offline mode (a filing
+no earlier run opened would fail as a tool error and count against the model).
+**Why.** The set's gold was computed from the responses of 2026-12-07 and the runs started on
+2026-12-24. With the normal cache each run would download companyfacts again, so two
+configurations could differ because SEC's data did. The pin is on the cache, not on time: a
+filing opened for the first time is downloaded that day, and is immutable once accepted.
+
+## 052. FinanceBench: Haiku in three configurations, code-graded questions reported first (2026-12-24)
+
+**Decision.** Fixed before any FinanceBench run. Haiku 5.5 runs full, without the verifier and
+without the calculator on the 125 questions. What is reported now is the
+`metrics-generated` kind: 50 questions whose reference is one number, all graded by code. The
+other 75 are graded by the judge except two; their accuracy is withheld until the judge is
+validated on 40 answers labeled by Diego (decision 040), with
+`scripts/judge_labels.py`. Sonnet is left out.
+**Alternatives.** Report the judge's grades with a warning; label the 40 answers with another
+model; add Sonnet (estimated $6.5 per configuration).
+**Why.** Labels from a second Claude model would measure whether two Claude models agree, not
+whether the judge is right. Without the judged part, a Sonnet pair would cost about $13 for
+50 questions, too few to resolve the small effect expected on a model that already declares
+its figures well.
+
+## 053. Fabrication is counted on what the reader sees, in either number format (2026-12-24)
+
+**Decision.** Found in the Haiku dev run and fixed before any Phase 5 test run. (1) An answer
+the verifier turned into an abstention counts no figures: its draft is never shown. (2) A
+number typed into the prose of a Spanish answer is read in Spanish and in English format, and
+is fabricated only if neither reading is grounded.
+**Alternatives.** Count the held-back draft's figures (what the model would have said, which
+the run without the verifier already measures); read by the answer's language only.
+**Why.** Both errors bent the comparison this project is about. The first charged the verifier
+with figures it had stopped (10 of the 590 in that run, all in two malformed drafts). The
+second read "$77,267 million" in a Spanish answer as 77.267 million and called it fabricated,
+which would have inflated the rate without the verifier, where such drafts are shown. No grade of
+right or wrong changes.
+
+## 054. Untraced answers: a metric added after the runs (2026-12-24)
+
+**Decision.** The reports now carry the share of answers that show at least one number tie-out
+does not trace to a source: a declared figure that is unverifiable, or digits typed into the
+prose. Declining shows no number, so it counts as zero. In a matrix, accuracy that counts a
+judge's grades is withheld unless `--judge-validated` is passed (decision 040).
+**Defined after seeing the data.** The planned measures were accuracy and fabricated figures.
+Reading the FinanceBench runs showed that the verifier's effect was on neither, but on figures
+shown without a source, so this metric is exploratory: it describes these runs and was not a
+prediction they confirmed.
+**It is not independent of the verifier.** `tie_out` both decides what the verifier sends back
+and measures this, so a large effect is expected if the repair round works at all. What it says
+is that the mechanism does its job, at what cost, and how often a model leaves such numbers
+when nothing checks it. An untraced number is not a false one: most of those read were right.
+**Alternatives.** Report accuracy and fabrication only (true, and silent about the difference
+a reader sees); count declared figures only (stricter, and quoted next to it in the review).
+
+## 055. qwen3.5:9b runs on a sample of 80 test questions (2026-12-24)
+
+**Decision.** The local model runs on 80 of the 400 TieOut-XBRL test questions, the seeded
+sample `--limit 80` draws, with everything on and without the verifier. It is reported in its own
+table, next to the Claude runs restricted to the same 80 questions, and never in the 400-question
+one. Written before opening test for this model. What is compared: accuracy, false abstention,
+fabricated figures and untraced answers, paired, with the verifier minus without it.
+**Why.** Ten dev questions took 91 seconds each on the laptop (31 to 261). Three configurations
+over 400 questions would take about 30 hours; two over 80 take about four. The verifier is what
+the project is about, and a weak model is where it had most room to show an effect, so the
+calculator ablation is the one left out.
+**What it can show.** With 80 questions only large effects separate from zero. On those ten dev
+questions qwen had 4 right, 3 wrong, 2 false abstentions and 1 answer it should have declined. The
+three wrong ones give a verified amount where a ratio, a growth rate or a margin was asked, which
+tie-out does not catch: it checks that a figure is true, not that it answers the question.
+**Guard.** `tieout eval matrix` now refuses runs that planned different items unless `--shared`
+restricts them to the common ones. The hash in a run's config covers the whole split and did not
+catch it.
+**Alternatives.** All 400 questions (days of laptop); dev only (no held-out number); a smaller
+or hosted model (another model, or another bill).
+
+## 056. First drafts graded by replay, and a hole in the undeclared-number check (2026-12-25)
+
+**First drafts.** The verifier acts after the first draft, so two separate runs differ by its
+effect and by the luck of two sets of drafts. In the qwen runs the verifier changed nothing in 64
+of 80 questions, and those alone differ by six right answers. The saved responses of each full
+run are therefore replayed with the verifier off (`--model replay:<run>/traces --no-verify`): the
+same first drafts, graded by the same code, compared with the final answers of the same run. No
+model is called and no new answer exists, but the runs go through the held-out gate and are in
+`evals/final-runs.jsonl` as `replay-*`.
+**Status of that comparison.** Added after seeing the qwen result, so it is exploratory. The
+comparison declared in decision 055 stays the headline of its table.
+**The hole.** `undeclared_figures` skipped any amount written after a hyphen, so a "-7.1%" typed
+into the prose was neither tied out nor reported. Found reading the qwen answers. A scan of every
+saved run with the corrected pattern finds one answer where a number went wholly unnoticed
+(`xbrl-ups-growth-en`, qwen with the verifier on) and two of Haiku without the verifier that had
+other numbers flagged already. No Claude figure changes; the untraced rate of qwen with the
+verifier is 1 of 80, not 0.
+**What was done.** Fixed after the last run on test, with unit tests. The tables stay as graded
+and describe the code of the commit each run records; no test run is repeated.
+**Alternatives.** Fix it and run qwen again (four hours for one answer, and test would be opened
+twice for one configuration); leave the hole and only document it (the demo would show unchecked
+negative numbers as if they were checked).
+
+## 057. TieOut-XBRL is built as of 2026-12-07 (2026-12-25)
+
+**Decision.** The generator ignores 10-Ks and facts filed after `AS_OF` (2026-12-07, the day
+version 2 was built), so `scripts/build_xbrl_set.py --check` gives the committed set on any day
+and from any machine. `--check` also reads the SEC responses already cached, never refreshing
+them.
+**How it came up.** After the last run of Phase 5 the check was run without
+`TIEOUT_SEC_PINNED=true`. It downloaded again the companyfacts of the 40 companies, 155 lists of
+filings and the ticker table, over the copies of 2026-12-06 and 2026-12-07, which had no backup,
+and reported the set as different. The difference was Deere alone, which had since filed its 10-K
+for fiscal 2026: seven questions, each in two languages. With the cutoff the set is identical.
+**What it does not touch.** The results of Phase 5: every run and replay had ended before, and
+answers and grades are kept with each run.
+**What it does touch.** A new run reads newer lists of filings and facts than the Phase 5 runs
+did. To compare configurations, run all of them on the same cache (decision 051), rather than a
+new one against an old one.
+**Alternatives.** Put the date in the agent's tools too, to replay the state of that day (more
+code in the product for the sake of old runs); accept that the check fails as SEC data moves on
+(the set could no longer be verified by anyone).
