@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  // The demo is static: recorded answers, no key, no server code.
+  "name": "tieout",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}

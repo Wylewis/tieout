@@ -1,0 +1,17 @@
+{
+  "jnj-pfe": {
+    "note": "The conclusion is right, the sentence is not. It gives $14,665 million twice: that is Johnson & Johnson's figure, and it says nothing about Pfizer, whose total is the $12,050 million at the end. The verifier passed it because each figure is true. It checks figures, not sentences."
+  },
+  "nke-inventory": {
+    "note": "The -2% is right, and the verifier was wrong. Nike's 10-K prints it (table T9), but TieOut didn't read table cells written with a minus sign. These answers exposed the bug. It is fixed now, and the answer stays as it was recorded."
+  },
+  "jpm-roe": {
+    "note": "The figures are right. The unit is written twice (\"millones de dólares millones de dólares\") because the model repeated it after the placeholder."
+  },
+  "nke-converse": {
+    "note": "The figures are right. The unit is written twice (\"millones de dólares millones de dólares\") because the model repeated it after the placeholder."
+  },
+  "tsla-margin": {
+    "note": "The figures are right. The unit is written twice (\"percentage points percentage points\") because the model repeated it after the placeholder."
+  }
+}
