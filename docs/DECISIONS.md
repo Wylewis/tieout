@@ -774,3 +774,23 @@ and describe the code of the commit each run records; no test run is repeated.
 **Alternatives.** Fix it and run qwen again (four hours for one answer, and test would be opened
 twice for one configuration); leave the hole and only document it (the demo would show unchecked
 negative numbers as if they were checked).
+
+## 057. TieOut-XBRL is built as of 2026-12-07 (2026-12-25)
+
+**Decision.** The generator ignores 10-Ks and facts filed after `AS_OF` (2026-12-07, the day
+version 2 was built), so `scripts/build_xbrl_set.py --check` gives the committed set on any day
+and from any machine. `--check` also reads the SEC responses already cached, never refreshing
+them.
+**How it came up.** After the last run of Phase 5 the check was run without
+`TIEOUT_SEC_PINNED=true`. It downloaded again the companyfacts of the 40 companies, 155 lists of
+filings and the ticker table, over the copies of 2026-12-06 and 2026-12-07, which had no backup,
+and reported the set as different. The difference was Deere alone, which had since filed its 10-K
+for fiscal 2026: seven questions, each in two languages. With the cutoff the set is identical.
+**What it does not touch.** The results of Phase 5: every run and replay had ended before, and
+answers and grades are kept with each run.
+**What it does touch.** A new run reads newer lists of filings and facts than the Phase 5 runs
+did. To compare configurations, run all of them on the same cache (decision 051), rather than a
+new one against an old one.
+**Alternatives.** Put the date in the agent's tools too, to replay the state of that day (more
+code in the product for the sake of old runs); accept that the check fails as SEC data moves on
+(the set could no longer be verified by anyone).

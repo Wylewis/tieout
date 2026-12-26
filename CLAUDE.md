@@ -102,8 +102,10 @@ uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/ret
 - **Unicode in source.** Write non-ASCII characters as `\N{NAME}` escapes (`\N{EM DASH}`), so
   ruff's ambiguous-character checks stay quiet and diffs stay readable.
 - **Comparable runs.** Runs compared with each other use `TIEOUT_SEC_PINNED=true`, so they read
-  the SEC responses already cached (decision 051), and the same items: `eval matrix` refuses a
-  `--limit` run next to a full one unless `--shared` keeps the questions both have.
+  the SEC responses already cached (decision 051). Without it any command, scripts included,
+  downloads them again over the old copies (decision 057). They also use the same items: `eval
+  matrix` refuses a `--limit` run next to a full one unless `--shared` keeps the questions both
+  have.
 - **Held-out data.** Test splits (TieOut-XBRL test, all of FinanceBench) run only as final runs
   Diego approved, once per configuration; never tune anything on them. Never edit
   `evals/data/tieout_xbrl/test.*` by hand: rebuild with the script, and record a rebuild that

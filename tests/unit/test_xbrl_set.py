@@ -26,6 +26,7 @@ from tieout.evals.xbrl_set import (
     cagr,
     end_dates_ok,
     file_hash,
+    filed_by,
     fiscal_labels,
     held_out_intact,
     lock_path,
@@ -118,6 +119,17 @@ def _company(
     concepts: dict[str, dict[str, list[dict[str, Any]]]], tenks: list[Filing]
 ) -> CompanyData:
     return annual_values("EXM", "Example", facts_of(concepts), tenks)
+
+
+def test_a_rebuild_ignores_what_was_filed_after_the_cutoff() -> None:
+    e = ends(3)
+    tenks = [tenk(x) for x in e]
+    rows = [year_fact(x, 100 + i, f) for i, (x, f) in enumerate(zip(e, tenks, strict=True))]
+    facts = facts_of({"us-gaap:Revenues": {"USD": rows}})
+    cutoff = tenks[1].filing_date
+    kept = filed_by(facts, cutoff).concepts["us-gaap:Revenues"].units["USD"]
+    assert [f.end for f in kept] == e[:2]  # filed on the cutoff day counts, later does not
+    assert len(facts.concepts["us-gaap:Revenues"].units["USD"]) == 3
 
 
 def test_a_value_every_tag_agrees_on_is_kept_with_its_fiscal_year() -> None:

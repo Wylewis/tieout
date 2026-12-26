@@ -3,8 +3,10 @@
     uv run python scripts/build_xbrl_set.py            # needs SEC_USER_AGENT in .env
     uv run python scripts/build_xbrl_set.py --check    # rebuild in memory, compare, write nothing
 
-Rebuilding changes the test split only if SEC's data changed; a rebuild that changes it must be
-recorded in docs/STATE.md, since results on the old split no longer compare.
+Filings after `AS_OF` are ignored, so a rebuild gives the same set on any day. One that changes
+the test split must be recorded in docs/STATE.md, since results on the old split no longer
+compare. `--check` keeps the SEC responses already cached: refreshing them would change what
+pinned runs read (decision 057).
 """
 
 from __future__ import annotations
@@ -31,9 +33,12 @@ from tieout.sec.client import SecClient
 from tieout.sec.edgar import EdgarApi
 
 
-async def load_all() -> dict[str, CompanyData]:
+async def load_all(*, pinned: bool) -> dict[str, CompanyData]:
     out: dict[str, CompanyData] = {}
-    async with SecClient(get_settings()) as client:
+    settings = get_settings()
+    if pinned:
+        settings = settings.model_copy(update={"sec_pinned": True})
+    async with SecClient(settings) as client:
         api = EdgarApi(client)
         for ticker in COMPANIES:
             c = await load_company(api, ticker)
@@ -53,7 +58,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    companies = anyio.run(load_all)
+    companies = anyio.run(lambda: load_all(pinned=args.check))
     bad = [t for t, c in companies.items() if not end_dates_ok(c)]
     if bad:
         sys.exit(f"fiscal years out of order for {bad}: fix the rules before building")

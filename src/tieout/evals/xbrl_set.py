@@ -55,6 +55,7 @@ DATA_DIR = Path("evals/data/tieout_xbrl")
 SEED = 2026
 DEV_SIZE = 15
 SINCE = date(2019, 1, 1)  # 10-Ks filed from here on: enough for four fiscal years and a CAGR
+AS_OF = date(2026, 12, 7)  # version 2 of the set: later filings are ignored (decision 057)
 
 Split = Literal["dev", "test"]
 LANGS: tuple[Lang, Lang] = ("en", "es")
@@ -433,14 +434,30 @@ def annual_values(
     return CompanyData(ticker, name, values, year_ends, absent, dropped)
 
 
-async def load_company(api: EdgarApi, ticker: str) -> CompanyData:
+def filed_by(facts: CompanyFacts, as_of: date) -> CompanyFacts:
+    """The facts SEC had by `as_of`, so a rebuild does not depend on the day it runs."""
+    concepts = {
+        name: c.model_copy(
+            update={
+                "units": {
+                    unit: type(rows)(f for f in rows if f.filed <= as_of)
+                    for unit, rows in c.units.items()
+                }
+            }
+        )
+        for name, c in facts.concepts.items()
+    }
+    return facts.model_copy(update={"concepts": concepts})
+
+
+async def load_company(api: EdgarApi, ticker: str, as_of: date = AS_OF) -> CompanyData:
     company = await api.resolve(ticker)
     tenks = [
         f
         async for f in api.iter_filings(company.cik, since=SINCE)
-        if f.form == "10-K" and f.filing_date >= SINCE
+        if f.form == "10-K" and SINCE <= f.filing_date <= as_of
     ]
-    facts = await api.company_facts(company.cik)
+    facts = filed_by(await api.company_facts(company.cik), as_of)
     return annual_values(ticker, COMPANIES[ticker], facts, tenks)
 
 

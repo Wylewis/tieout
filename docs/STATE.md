@@ -19,6 +19,7 @@ Last updated: 2026-12-25.
 | Runs over the same items | `eval matrix` refuses runs that planned different items unless `--shared` keeps the ones they have in common (decision 055) | `tests/unit/test_matrix.py` |
 | Untraced answers | Share of answers showing a number tie-out does not trace, in every report; defined after the first runs (decision 054) | `tests/unit/test_matrix.py` |
 | Minus signs | A number typed into the prose after a hyphen is now caught; found on test, fixed after the last run (decision 056) | `tests/unit/test_agent_parts.py` |
+| Set built as of a date | TieOut-XBRL ignores what was filed after 2026-12-07, so `scripts/build_xbrl_set.py --check` gives the committed set on any day (decision 057) | `tests/unit/test_xbrl_set.py`; `--check` on 2026-12-25: same as the committed set |
 | Judge validation tool | A sheet of 40 judged FinanceBench answers to label by hand, and the judge's agreement with the labels | `tests/unit/test_labels.py` |
 
 **Section cross-check.** Agreement with edgartools (word overlap of 0.9 or more) went from 307
@@ -75,7 +76,11 @@ Every held-out run is in `evals/final-runs.jsonl`; the reading of each failure i
   on the model: a little better for Haiku, nothing for Sonnet, worse for qwen, which cannot
   repair what it is told is wrong.
 
-Test run on 2026-12-25: 651 passed, 4 live tests deselected.
+- **The cached SEC data was refreshed after the last run, by mistake** (decision 057): 40
+  companyfacts, 155 lists of filings and the ticker table are no longer the copies the runs read.
+  No result changes, but a new run does not pair with these: compare new runs with each other.
+
+Test run on 2026-12-25: 652 passed, 4 live tests deselected.
 
 ### Pending (carried to Phase 6)
 
@@ -84,7 +89,7 @@ Test run on 2026-12-25: 651 passed, 4 live tests deselected.
   Until then the 75 FinanceBench questions a model grades have no accuracy.
 - **An unused key figure:** send the draft back when the figure marked as the answer is not in the
   sentence. With the verifier on it would have flagged 20 of qwen's 29 wrong answers and none of
-  its 33 right ones, but it was found on test: measure it on dev first
+  its 33 right ones, but it was found on test: measure it on dev first, both ways
   ([review](evidence/ablation-review.md)).
 - **Not run:** Opus 5.5, for cost (decision 050), and qwen without the calculator, for time
   (decision 055).
