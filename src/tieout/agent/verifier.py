@@ -16,13 +16,15 @@ from tieout.verify.tieout import Claim, Evidence, TieOutChecker, TieOutResult
 
 # An amount written as digits: currency, a scale word, a percent sign, or a thousands separator
 # or decimal point make it one. Bare integers ("3 segments", "Item 7", "Q2") and years are not.
+# A hyphen before it is a minus sign unless it joins two words or numbers ("10-K", "2024-25").
 _NUMBER_RE = re.compile(
     r"(?<![\w\-./])"
-    r"(?P<currency>(?:US)?[$\N{EURO SIGN}]\s?)?"
+    r"[-\N{MINUS SIGN}]?"
+    r"(?P<currency>(?:US)?[$\N{EURO SIGN}]\s?-?)?"
     r"(?P<number>\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+|\d+)"
     r"(?P<suffix>\s?(?:%|percent\b|por\s?ciento\b|(?:thousand|million|billion|trillion|"
     r"mil(?:\s+millones)?|millones|billones|x)\b))?"
-    r"(?![\w\-])",
+    r"(?:(?<=%)|(?!\w|-[A-Za-z]))",
     re.IGNORECASE,
 )
 _REFERENCE_RE = re.compile(
