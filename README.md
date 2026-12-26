@@ -5,8 +5,9 @@ every figure it states before showing it.** Each number is labeled *verified in 
 the filing text* or *unverifiable*, with a link to its source. If the figure that answers the
 question has no backing, it gives no answer.
 
-![The demo: an answer about Apple with every figure linked to its source, one about Google Cloud in Spanish, one about Nike with a figure marked as unverifiable, and one the agent declines](docs/img/demo.gif)
+[![The demo: a question about NVIDIA is picked, the answer shows the source of each number, the same number appears in the SEC filing, and a question with no backing gets no answer](docs/img/demo.gif)](https://tieout.botifyservice.workers.dev)
 
+**[Try the demo](https://tieout.botifyservice.workers.dev)** ·
 [Write-up: ten failures and what they taught me](docs/writeup.md) ·
 [Resumen en español](README.es.md)
 

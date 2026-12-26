@@ -39,6 +39,7 @@ uv run python scripts/build_financebench_map.py  # rewrite evals/data/financeben
 uv run --extra retrieval python scripts/retrieval_recall.py  # docs/evidence/retrieval-recall.md
 uv run python scripts/build_demo.py build  # web/public/answers.json from the recorded answers
 npx wrangler dev --cwd web               # the demo page on localhost
+npx wrangler deploy --cwd web            # publish it; needs Diego's OK and CLOUDFLARE_ACCOUNT_ID
 ```
 
 ## Layout

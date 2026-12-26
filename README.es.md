@@ -5,7 +5,9 @@ reportes a la SEC, y comprueba cada cifra antes de mostrarla.** Cada número lle
 (*verificado en XBRL*, *encontrado en el texto* o *sin respaldo*) y un enlace a su fuente. Si la cifra
 que responde la pregunta no tiene respaldo, no da respuesta.
 
-![La demo: una respuesta sobre Apple con cada cifra enlazada a su fuente, una sobre Google Cloud en español, una sobre Nike con una cifra marcada sin respaldo y una que el agente se niega a responder](docs/img/demo.gif)
+[![La demo: se elige una pregunta sobre NVIDIA, la respuesta muestra la fuente de cada número, el mismo número aparece en el documento de la SEC, y una pregunta sin respaldo queda sin respuesta](docs/img/demo.gif)](https://tieout.botifyservice.workers.dev)
+
+**[Prueba la demo](https://tieout.botifyservice.workers.dev)**
 
 Este es un resumen. El [README completo](README.md) y el [artículo](docs/writeup.md) están en inglés.
 
